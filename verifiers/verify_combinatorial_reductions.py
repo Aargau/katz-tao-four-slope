@@ -1,7 +1,7 @@
 """Standalone pure-stdlib zero-float verifier for combinatorial reductions on C_3c:
   1. KT4 Shared-Difference Triple-Multiplicity Claims 1-3 (both K = 4096 F^2 and free K in {1,2,3}),
   2. 4-edge rectangle-completion code injectivity (t_h - y_f - 2*y_g = d_e), table caps, and
-     outward-rounded integer-square-root bound 2^-30 F^(-11/2) <= rho(E) <= 1,
+     outward-rounded integer-square-root bound 2^-30 F^(-11/2) <= rho(E) <= F^(-1/6),
   3. 2x2 Common-C bipartite square counting inequalities across all 287 nonempty difference-injective
      3x3 graphs (11,008 ordered squares: 256 * boxes * N^23 >= L^16),
   4. Rational-theta Two-Copy Bohr-Hash support-split bounds (|X'|<=|X0|, |S'|<=|S0|, |Y'|<=4|Y0|,
@@ -301,8 +301,13 @@ def check_rectangle_overlap(edges: list[tuple[int, int]], mutant: str | None = N
         Phi_hi_scaled += c_hi
 
     cap_num = 2 if mutant == "m4_tighten_rho_upper_half" else 1
-    if ((cap_num * Phi_lo_scaled) ** 8) > ((1 << 160) * (L**4) * (N**21)):
+    # Strengthened upper bound rho(E) <= F^(-1/6) <=> Phi(E)^3 <= L^2 * N^7:
+    if ((cap_num * Phi_lo_scaled) ** 3) > ((1 << 60) * (L**2) * (N**7)):
         return False
+    if mutant == "m7_overtighten_rho_upper_f_inv1":
+        # Over-tightened false bound rho(E) <= F^(-1) <=> Phi(E)^8 <= L^12 * N^7:
+        if (Phi_lo_scaled**8) > ((1 << 160) * (L**12) * (N**7)):
+            return False
     if (1 << 10) * Phi_hi_scaled * (N**7) < (L**6):
         return False
     return True
@@ -429,10 +434,11 @@ def check_bohr_hash_and_two_block(mutant: str | None = None) -> bool:
     cnt_A = math.factorial(b) // ((math.factorial(b // 8) ** 2) * (math.factorial(b // 4) ** 3))
     C_b = math.comb(b // 4, b // 8)
     cnt_B = math.factorial(b) // ((math.factorial(u_num) ** 2) * (math.factorial(b // 2 - u_num) ** 2))
-    P_tot = (C_b**3) * (math.comb(b // 2 - u_num, b // 4 - u_num) ** 2)
+    P_B_b = math.comb(b // 2 - u_num, b // 4 - u_num) ** 2
+    P_tot = (C_b**3) * P_B_b
     r_lo = C_b**2
-    q_lo = C_b * math.comb(b // 2, b // 4)
-    r_hi = 1 << (2 * b)
+    q_lo = C_b * P_B_b
+    r_hi = 1 << ((3 * b) // 2)
     M_lo = (cnt_A * cnt_B) ** 2
     return (
         (N_b**174) > (L_b**100)
@@ -504,6 +510,7 @@ def main() -> None:
             "m4_tighten_rho_upper_half",
             "m5_understate_bohr_T_blowup",
             "m6_assert_F_lt_1_possible",
+            "m7_overtighten_rho_upper_f_inv1",
         ]
         for m in mutants:
             if run_suite(graphs, mutant=m):

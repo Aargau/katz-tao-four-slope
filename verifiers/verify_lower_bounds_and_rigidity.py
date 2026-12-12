@@ -15,6 +15,7 @@ from __future__ import annotations
 from collections import Counter
 from fractions import Fraction
 from functools import cache
+import hashlib
 import json
 from math import isqrt
 from pathlib import Path
@@ -23,6 +24,9 @@ import sys
 HERE = Path(__file__).resolve().parent
 SCALE = 1 << 180
 TERMS = 70
+
+EXPECTED_Z_SHA256_PREFIX = "0a6415c377324252"
+EXPECTED_FINAB_SHA256_PREFIX = "8660f6917214a4f8"
 
 # Benchmarks from teorth/optimizationproblems constants/3c.md (Dec 2026):
 TARGET_J2026_16D = Fraction("1.674894211307116")
@@ -33,7 +37,8 @@ TARGET_OUR_Z_50D_LO = Fraction("1.6748942113071162302168908054267773235060034167
 
 TARGET_FINAB_LO = Fraction("1.6780073994137329")
 TARGET_FINAB_HI = Fraction("1.6780073994137330")
-TARGET_KT_WEIGHTED_Z = Fraction("1.691349883220102")
+TARGET_KT_WEIGHTED_Z_LO = Fraction("1.692215021624965802606186076107")
+TARGET_KT_WEIGHTED_Z_HI = Fraction("1.692215021624965802606186076108")
 TARGET_NONATTAINMENT = Fraction(1707036313, 10**9)
 
 # Stationary dual weights w* = (w_x, w_y, w_s, w_t) for the 73+75-atom curvature certificate:
@@ -45,21 +50,22 @@ W_STAR = [
 ]
 DELTA_GAP = Fraction(1, 256)
 
-# Exact rationalized 13-atom Z^2 witness for Katz-Tao weights lambda_KT = (2/7, 2/7, 2/7, 1/7):
+# Exact 13-atom Z^2 witness (integer masses summing to 1,000, differences -10..2)
+# for normalized Katz-Tao weights lambda_KT = (2/7, 2/7, 2/7, 1/7):
 KT_WEIGHTED_13ATOM_Z = [
-    (-5, 5, 171741534767052),
-    (-4, 4, 24798532745683256),
-    (-4, 5, 693554093343790),
-    (-3, 3, 182764924501661490),
-    (-3, 4, 47168910048108324),
-    (-2, 2, 244372582435574660),
-    (-2, 3, 244340984626767480),
-    (-1, 1, 47197963780413790),
-    (-1, 2, 182807790746022600),
-    (0, 0, 694623428222994),
-    (0, 1, 24816188570651057),
-    (1, -1, 73578607543),
-    (1, 0, 172129908889719),
+    (-5, 5, 40),
+    (-5, 4, 15),
+    (-3, 5, 64),
+    (-3, 4, 47),
+    (-3, 3, 210),
+    (-3, 2, 47),
+    (-1, 3, 195),
+    (-1, 2, 80),
+    (-1, 1, 162),
+    (-1, 0, 18),
+    (1, 1, 89),
+    (1, 0, 21),
+    (1, -1, 12),
 ]
 
 
@@ -217,16 +223,20 @@ def verify_finab_separation_and_weighted_floors(finab_spec: dict, mutant: str | 
     if not (wy_plus_ws < 1):
         raise AssertionError("expected stationary torsion-free w*_y + w*_s < 1")
 
-    # Verify 13-atom Z^2 witness exceeds 1.69134988322 under Katz-Tao weights lambda_KT = (2/7, 2/7, 2/7, 1/7)
+    # Verify 13-atom Z^2 witness encloses [1.692215021624965802606186076107, ...108] under lambda_KT = (2/7, 2/7, 2/7, 1/7)
+    if len({x - y for x, y, _ in KT_WEIGHTED_13ATOM_Z}) != 13 or sum(w for _, _, w in KT_WEIGHTED_13ATOM_Z) != 1000:
+        raise AssertionError("13-atom KT-weighted witness failed injectivity or mass-1000 check")
     kt_hists = [Counter() for _ in range(5)]
     for x, y, w in KT_WEIGHTED_13ATOM_Z:
         for bag, val in zip(kt_hists, (x, y, x + y, x + 2 * y, x - y)):
             bag[val] += w
     kt_bounds = [entropy_ln_interval(list(b.values())) for b in kt_hists]
     denom_hi = (2 * kt_bounds[0][1] + 2 * kt_bounds[1][1] + 2 * kt_bounds[2][1] + kt_bounds[3][1]) / 7
+    denom_lo = (2 * kt_bounds[0][0] + 2 * kt_bounds[1][0] + 2 * kt_bounds[2][0] + kt_bounds[3][0]) / 7
     kt_ratio_lo = kt_bounds[4][0] / denom_hi
-    if not (kt_ratio_lo > TARGET_KT_WEIGHTED_Z):
-        raise AssertionError(f"KT-weighted Z witness {kt_ratio_lo} failed threshold")
+    kt_ratio_hi = kt_bounds[4][1] / denom_lo
+    if not (TARGET_KT_WEIGHTED_Z_LO < kt_ratio_lo <= kt_ratio_hi < TARGET_KT_WEIGHTED_Z_HI):
+        raise AssertionError(f"KT-weighted Z witness [{kt_ratio_lo}, {kt_ratio_hi}] outside target enclosure")
     return fin_lo, fin_hi, kt_ratio_lo
 
 
@@ -351,14 +361,20 @@ def run_selftest(z_spec: dict, finab_spec: dict) -> None:
 
 def main() -> None:
     selftest = "--selftest" in sys.argv[1:]
-    z_spec = json.loads((HERE / "witness_z_73x75.json").read_text(encoding="utf-8"))
-    finab_spec = json.loads((HERE / "witness_finab_1678.json").read_text(encoding="utf-8"))
+    z_bytes = (HERE / "witness_z_73x75.json").read_bytes()
+    finab_bytes = (HERE / "witness_finab_1678.json").read_bytes()
+    z_sha = hashlib.sha256(z_bytes).hexdigest()
+    finab_sha = hashlib.sha256(finab_bytes).hexdigest()
+    if not (z_sha.startswith(EXPECTED_Z_SHA256_PREFIX) and finab_sha.startswith(EXPECTED_FINAB_SHA256_PREFIX)):
+        raise AssertionError("witness SHA-256 digest mismatch")
+    z_spec = json.loads(z_bytes.decode("utf-8"))
+    finab_spec = json.loads(finab_bytes.decode("utf-8"))
 
     z_lo, z_hi = verify_z_73x75_witness(z_spec)
-    print(f"[PASS] 73+75-atom Z lower bound: [{format_fraction_floor(z_lo, 50)}, {format_fraction_ceil(z_hi, 50)}] (beats Pin2026c)")
+    print(f"[PASS] 73+75-atom Z lower bound (sha256={z_sha[:16]}): [{format_fraction_floor(z_lo, 50)}, {format_fraction_ceil(z_hi, 50)}] (beats Pin2026c)")
 
     fin_lo, fin_hi, kt_lo = verify_finab_separation_and_weighted_floors(finab_spec)
-    print(f"[PASS] Finite-abelian lower bound: [{format_fraction_floor(fin_lo, 16)}, {format_fraction_ceil(fin_hi, 16)}]; 2-torsion w*_y+w*_s < 1; Z KT-weighted >= {format_fraction_floor(kt_lo, 12)}")
+    print(f"[PASS] Finite-abelian lower bound (sha256={finab_sha[:16]}): [{format_fraction_floor(fin_lo, 16)}, {format_fraction_ceil(fin_hi, 16)}]; 2-torsion w*_y+w*_s < 1; Z KT-weighted >= {format_fraction_floor(kt_lo, 16)}")
 
     h0, h1 = verify_finite_support_nonattainment()
     print(f"[PASS] Finite-Support Non-Attainment helpers certified: ({format_fraction_floor(h0, 9)}, {format_fraction_floor(h1, 9)}) > 1.707036313")

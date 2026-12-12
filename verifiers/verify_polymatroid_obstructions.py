@@ -2,8 +2,10 @@
 polymatroid LP obstructions at 7/4 on C_3c:
   1. Characteristic-10007 halving/tripling invertibility, explicit F_10007^12 linear-subspace
      realization of the 106-flat Q-closed singleton lattice of M_4* (0 / 2,516 <=4-subset
-     Q-closure failures, 0 submodularity/copy-CI violations), and 201 / 203 unanchored
-     cross-form absorptions in [-2, 2]^4,
+     Q-closure failures, 0 submodularity/copy-CI violations), 201 / 203 individual unanchored
+     cross-form absorptions in [-2, 2]^4, and an involution-aligned F_10007^12 realization
+     absorbing both exceptional cross-forms (Delta_y, w_3) simultaneously across 4,048 <=4-subsets
+     (120 decoded flats, 0 closure failures),
   2. All-k 7D Vandermonde block obstruction over F_10007 for independent copies, permutations,
      rational cross-forms, universal information inequalities, and conditional KT (14,406 cases),
   3. Exhaustive GL_2(Z) non-symmetry proof for {X, Y, X+Y, X+2Y} fixing +-(X-Y) (explaining why
@@ -616,12 +618,135 @@ def verify_20d_common_c_square_representation(mutant: str | None = None) -> tupl
     return len(flats), len(parts), triggers, two_local_seen
 
 
+def verify_m4_star_aligned_simultaneous_exceptions(mutant: str | None = None) -> tuple[int, int, int, int]:
+    """Verify involution-aligned F_10007^12 realization of M_4* absorbing BOTH exceptional forms
+    Delta_y = y_1 - y_3 (rank 2) and w_3 = x_1 - s_2 (rank 6) simultaneously across all 4,048
+    subsets of size <= 4 (120 decoded flats, 0 closure failures)."""
+    vx = {1: (1, 0, 0, 0), 2: (0, 1, 0, 0), 3: (1, 0, 1, -1), 4: (0, 1, 2, -2)}
+    vy = {1: (0, 0, 1, 0), 2: (0, 0, 1, 0), 3: (0, 0, 0, 1), 4: (0, 0, 0, 1)}
+    sl = {"x": (1, 0), "y": (0, 1), "s": (1, 1), "t": (1, 2), "d": (1, -1)}
+    ground: list[tuple[int, ...]] = []
+    name: dict[tuple[int, ...], int] = {}
+    vert_forms: dict[int, list[int]] = {v: [] for v in vx}
+    lab: dict[tuple[int, str], int] = {}
+    for v in vx:
+        for k, (a, b) in sl.items():
+            f = _norm_vec(tuple(a * pc + b * qc for pc, qc in zip(vx[v], vy[v])))
+            if f not in name:
+                name[f] = len(ground)
+                ground.append(f)
+            lab[(v, k)] = name[f]
+            vert_forms[v].append(name[f])
+
+    f_dy = _norm_vec(tuple(a - b for a, b in zip(vy[1], vy[3])))
+    f_w3 = _norm_vec(tuple(a - (b + c) for a, b, c in zip(vx[1], vx[2], vy[2])))
+    ext_ground = list(ground) + [f_dy, f_w3]
+
+    def fcl_list(A_set: set[int] | frozenset[int], G_list: list[tuple[int, ...]]) -> frozenset[int]:
+        A = set(A_set)
+        while True:
+            r, Bs = _rk4_mod_p([G_list[i] for i in A]) if A else (0, [])
+            if r == 4:
+                B = set(range(len(G_list)))
+            else:
+                B = set(A)
+                if r > 0:
+                    for i in range(len(G_list)):
+                        if i not in B and _rk4_mod_p(Bs + [list(G_list[i])])[0] == r:
+                            B.add(i)
+            for v in vx:
+                if lab[(v, "d")] in B:
+                    B |= set(vert_forms[v])
+            if B == A:
+                return frozenset(A)
+            A = B
+
+    rng = random.Random(7)
+    e12 = lambda i: [int(j == i) for j in range(12)]
+    S13 = [e12(i) for i in range(4)]
+    T24 = [e12(i) for i in range(4, 8)]
+    A_sp = [e12(8), e12(9)]
+
+    def swap_ab(vec: list[int]) -> list[int]:
+        if mutant == "m5_break_aligned_ab_involution":
+            return list(vec)
+        return vec[:8] + vec[10:12] + vec[8:10]
+
+    def comb(basis: list[list[int]], k: int = 1) -> list[list[int]]:
+        out = []
+        for _ in range(k):
+            c = [rng.randrange(1, P) for _ in basis]
+            out.append([sum(ci * b[j] for ci, b in zip(c, basis)) % P for j in range(12)])
+        return out
+
+    Z12 = S13 + T24 + A_sp
+    Y12 = comb(S13) + comb(T24) + comb(Z12, 2)
+    Y34 = [swap_ab(v) for v in Y12]
+    Z1 = S13 + Y12
+    Z2 = T24 + Y12
+    U: dict[int, list[list[int]]] = {
+        lab[(1, "y")]: Y12,
+        lab[(3, "y")]: Y34,
+        lab[(1, "s")]: S13,
+        lab[(2, "t")]: T24,
+        lab[(1, "x")]: comb(Z1, 4),
+        lab[(1, "t")]: comb(Z1, 4),
+        lab[(2, "x")]: comb(Z2, 4),
+        lab[(2, "s")]: comb(Z2, 4),
+    }
+    U[lab[(3, "x")]] = [swap_ab(v) for v in U[lab[(1, "x")]]]
+    U[lab[(3, "t")]] = [swap_ab(v) for v in U[lab[(1, "t")]]]
+    U[lab[(4, "x")]] = [swap_ab(v) for v in U[lab[(2, "x")]]]
+    U[lab[(4, "s")]] = [swap_ab(v) for v in U[lab[(2, "s")]]]
+    for v, Zv in [(1, Z1), (2, Z2), (3, [swap_ab(r) for r in Z1]), (4, [swap_ab(r) for r in Z2])]:
+        U[lab[(v, "d")]] = Zv
+
+    gens16 = {fcl_list({i}, ground) for i in range(16)}
+    F16 = set(gens16) | {frozenset()}
+    fr = set(gens16)
+    while fr:
+        nw = {fcl_list(a | g, ground) for a in fr for g in gens16} - F16
+        F16 |= nw
+        fr = nw
+    UF16 = {G: _bas12([row for i in G for row in U[i]]) for G in F16}
+    for idx_new, f_vec in [(16, f_dy), (17, f_w3)]:
+        cont = [
+            G
+            for G in F16
+            if G and _rk4_mod_p([ground[i] for i in G] + [list(f_vec)])[0] == _rk4_mod_p([ground[i] for i in G])[0]
+        ]
+        mins = [G for G in cont if not any(H < G for H in cont)]
+        If = UF16[mins[0]]
+        for G in mins[1:]:
+            If = _inter12(If, UF16[G])
+        U[idx_new] = If
+
+    if (len(U[16]), len(U[17])) != (2, 6):
+        raise AssertionError(f"unexpected (Delta_y, w_3) ranks: {(len(U[16]), len(U[17]))}")
+
+    flats18 = set()
+    tot18 = 0
+    for r_sz in range(0, 5):
+        for Bs in itertools.combinations(range(18), r_sz):
+            tot18 += 1
+            cf = fcl_list(set(Bs), ext_ground)
+            flats18.add(cf)
+            rk_bs = len(_bas12([row for i in Bs for row in U[i]]))
+            rk_cf = len(_bas12([row for i in cf for row in U[i]]))
+            if rk_bs != rk_cf:
+                raise AssertionError("aligned 18-label Q-closure mismatch")
+    if (tot18, len(flats18)) != (4048, 120):
+        raise AssertionError(f"unexpected aligned 18-label counts: {(tot18, len(flats18))}")
+    return tot18, len(flats18), len(U[16]), len(U[17])
+
+
 def run_selftest() -> None:
     mutants = [
         ("m1_corrupt_m4_subspace", lambda: verify_m4_star_linear_model_and_census(mutant="m1_corrupt_m4_subspace")),
         ("m2_drop_t_weight_in_cond_kt", lambda: verify_7d_vandermonde_and_gl2(mutant="m2_drop_t_weight_in_cond_kt")),
         ("m3_claim_3c_has_selector_involution", lambda: verify_7d_vandermonde_and_gl2(mutant="m3_claim_3c_has_selector_involution")),
         ("m4_tighten_col2_cap_to_11", lambda: verify_20d_common_c_square_representation(mutant="m4_tighten_col2_cap_to_11")),
+        ("m5_break_aligned_ab_involution", lambda: verify_m4_star_aligned_simultaneous_exceptions(mutant="m5_break_aligned_ab_involution")),
     ]
     for name, fn in mutants:
         killed = False
@@ -637,7 +762,10 @@ def run_selftest() -> None:
 def main() -> None:
     selftest = "--selftest" in sys.argv[1:]
     n_flats, n_sub, n_abs, n_unanch = verify_m4_star_linear_model_and_census()
-    print(f"[PASS] F_10007^12 M_4* representation ({n_flats} Q-flats, 0/{n_sub} closure errs; {n_abs}/{n_unanch} unanchored cross-forms absorbed)")
+    print(f"[PASS] F_10007^12 M_4* generic representation ({n_flats} Q-flats, 0/{n_sub} closure errs; {n_abs}/{n_unanch} unanchored cross-forms absorbed)")
+
+    tot18, fl18, rk_dy, rk_w3 = verify_m4_star_aligned_simultaneous_exceptions()
+    print(f"[PASS] F_10007^12 M_4* involution-aligned simultaneous (Delta_y, w_3) realization ({fl18} flats, 0/{tot18} closure errs; ranks=({rk_dy},{rk_w3}))")
 
     n_kt = verify_7d_vandermonde_and_gl2()
     print(f"[PASS] All-k 7D Vandermonde block obstruction ({n_kt}/{n_kt} conditional-KT cases) & GL_2(Z) non-symmetry vs. 3b")
