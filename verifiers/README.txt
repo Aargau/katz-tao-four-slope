@@ -12,10 +12,10 @@ Requirements
 
 Files in anc/
 -------------
-- witness_z_73x75.json (sha256: 0a6415c377324252...) : Exact integer weights and
+- witness_z_73x75.json (sha256: 8099f6cc5766ec10...) : Exact integer weights and
   multiplicities for the 73+75-atom integer lower-bound witness (Theorem 2.2) and
   Bareiss curvature proof (Theorem 3.2).
-- witness_finab_1678.json (sha256: 8660f6917214a4f8...) : Exact integer histograms
+- witness_finab_1678.json (sha256: bd451f8b76a2b4f8...) : Exact integer histograms
   for the finite-abelian lower-bound witness C_3c^all >= 1.6780073994137329 (Theorem 2.3(ii)).
 - verify_lower_bounds_and_rigidity.py : Outward 2^-180 rational interval enclosures
   (including the 1.6922150216249658 13-atom KT-weighted Z^2 witness) and fraction-free

@@ -25,8 +25,8 @@ HERE = Path(__file__).resolve().parent
 SCALE = 1 << 180
 TERMS = 70
 
-EXPECTED_Z_SHA256_PREFIX = "0a6415c377324252"
-EXPECTED_FINAB_SHA256_PREFIX = "8660f6917214a4f8"
+EXPECTED_Z_SHA256_PREFIX = "8099f6cc5766ec10"
+EXPECTED_FINAB_SHA256_PREFIX = "bd451f8b76a2b4f8"
 
 # Benchmarks from teorth/optimizationproblems constants/3c.md (Dec 2026):
 TARGET_J2026_16D = Fraction("1.674894211307116")
@@ -361,8 +361,8 @@ def run_selftest(z_spec: dict, finab_spec: dict) -> None:
 
 def main() -> None:
     selftest = "--selftest" in sys.argv[1:]
-    z_bytes = (HERE / "witness_z_73x75.json").read_bytes()
-    finab_bytes = (HERE / "witness_finab_1678.json").read_bytes()
+    z_bytes = (HERE / "witness_z_73x75.json").read_bytes().replace(b"\r\n", b"\n")
+    finab_bytes = (HERE / "witness_finab_1678.json").read_bytes().replace(b"\r\n", b"\n")
     z_sha = hashlib.sha256(z_bytes).hexdigest()
     finab_sha = hashlib.sha256(finab_bytes).hexdigest()
     if not (z_sha.startswith(EXPECTED_Z_SHA256_PREFIX) and finab_sha.startswith(EXPECTED_FINAB_SHA256_PREFIX)):

@@ -33,6 +33,7 @@ jobs:
           python-version: "3.12"
       - name: Run standalone exact verifiers and mutation self-tests
         run: |
+          python -I -B -c "import ast,pathlib; [(_ for _ in ()).throw(AssertionError(p)) for p in pathlib.Path('verifiers').glob('*.py') for n in ast.walk(ast.parse(p.read_text())) if (isinstance(n,ast.Constant) and isinstance(n.value,float)) or (isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id=='float')]"
           python -I -B verifiers/verify_lower_bounds_and_rigidity.py --selftest
           python -I -B verifiers/verify_combinatorial_reductions.py --selftest
           python -I -B verifiers/verify_polymatroid_obstructions.py --selftest

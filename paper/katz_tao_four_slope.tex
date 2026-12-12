@@ -196,7 +196,7 @@ Whenever $m < 1$ (for instance, whenever all four projection values of $z_*$ alr
 \end{equation}
 
 \begin{theorem}[Certified $73+75$-atom integer lower bound]\label{thm:z-lower}
-Let $(Z_0, Z_1)$ be the centrally symmetric difference-injective integer laws on $73$ and $75$ atoms of $\Z^2$ with positive integer weights and integer multiplicities $(n_0, n_1)$ in \textup{\texttt{witness\_\allowbreak z\_\allowbreak 73x75.json}} \textup{(}SHA-256 prefix \textup{\texttt{0a6415c377324252}}\textup{)}. Every linear form in~\eqref{eq:five-forms} has magnitude at most $38 < 128$ on both supports, so base-$256$ digit packing embeds the product bijectively into a single $\Z^2$-valued law $\widetilde{Z}$ satisfying
+Let $(Z_0, Z_1)$ be the centrally symmetric difference-injective integer laws on $73$ and $75$ atoms of $\Z^2$ with positive integer weights and integer multiplicities $(n_0, n_1)$ in \textup{\texttt{witness\_\allowbreak z\_\allowbreak 73x75.json}} \textup{(}SHA-256 prefix \textup{\texttt{8099f6cc5766ec10}}\textup{)}. Every linear form in~\eqref{eq:five-forms} has magnitude at most $38 < 128$ on both supports, so base-$256$ digit packing embeds the product bijectively into a single $\Z^2$-valued law $\widetilde{Z}$ satisfying
 \begin{multline}\label{eq:z-enclosure}
   1.67489421130711623021689080542677732350600341673185 \;\le\; \frac{D(\widetilde{Z})}{M(\widetilde{Z})} \\
   \;\le\; 1.67489421130711623021689080542677732350600341673195.
@@ -217,7 +217,7 @@ In~\eqref{eq:w-star}, the stationary $\Z$ multipliers satisfy $w_y^* + w_s^* \ap
 \leavevmode
 \begin{enumerate}[label=\textup{(\roman*)},leftmargin=*]
   \item \textbf{$2$-torsion equality ray and all-group weight floor.} Let $G$ be any abelian group with $G[2] \ne \{0\}$. Setting $X \equiv 0$ and $Y = W$ for any nonconstant finitely supported random variable $W$ on $G[2]$ yields $(H_x, H_y, H_s, H_t, D) = (0, H(W), H(W), 0, H(W))$ with $Q_{\mathrm{dec}} = 0$ and $H(W) > 0$. Consequently, every weighted inequality $D(Z) \le \sum_{\pi \in \{x,y,s,t\}} w_\pi H_\pi(Z)$ valid for all finite abelian groups satisfies $w_y + w_s \ge 1$.
-  \item \textbf{Certified finite-abelian witness.} Over $G_{\mathrm{fin}} := (\Z/35\Z \oplus \Z/2\Z)^{29909} \oplus (\Z/31\Z)^{13489}$, the product distribution $\mu_A^{\otimes 29909} \otimes \mu_B^{\otimes 13489}$ whose factor laws $\mu_A, \mu_B$ are recorded in \textup{\texttt{witness\_\allowbreak finab\_\allowbreak 1678.json}} \textup{(}SHA-256 prefix \textup{\texttt{8660f6917214a4f8}}\textup{)} satisfies $Q_{\mathrm{dec}} = 0$ and
+  \item \textbf{Certified finite-abelian witness.} Over $G_{\mathrm{fin}} := (\Z/35\Z \oplus \Z/2\Z)^{29909} \oplus (\Z/31\Z)^{13489}$, the product distribution $\mu_A^{\otimes 29909} \otimes \mu_B^{\otimes 13489}$ whose factor laws $\mu_A, \mu_B$ are recorded in \textup{\texttt{witness\_\allowbreak finab\_\allowbreak 1678.json}} \textup{(}SHA-256 prefix \textup{\texttt{bd451f8b76a2b4f8}}\textup{)} satisfies $Q_{\mathrm{dec}} = 0$ and
   \begin{equation}\label{eq:finab-enclosure}
     1.6780073994137329 \;\le\; \frac{D}{M} \;\le\; 1.6780073994137330,
   \end{equation}
@@ -618,7 +618,7 @@ Four sharp questions emerge from Theorems~\ref{thm:rectangles}--\ref{thm:square-
 \section{Reproducibility and Formal Verification}
 \label{sec:repro}
 
-All Lean~4 proofs, rational witness files (\nolinkurl{verifiers/witness_z_73x75.json}, digest prefix \texttt{0a6415c3\allowbreak 77324252}; \nolinkurl{verifiers/witness_finab_1678.json}, digest prefix \texttt{8660f691\allowbreak 7214a4f8}), and zero-float Python verifiers are archived at \url{https://github.com/Aargau/katz-tao-four-slope} (and in \texttt{anc/} of the companion bundle). None of the verifiers uses floating-point arithmetic or third-party Python packages; an abstract-syntax-tree check confirms zero \texttt{float} literals and zero \texttt{float()} calls across \nolinkurl{verifiers/*.py}.
+All Lean~4 proofs, rational witness files (\nolinkurl{verifiers/witness_z_73x75.json}, digest prefix \texttt{8099f6cc\allowbreak 5766ec10}; \nolinkurl{verifiers/witness_finab_1678.json}, digest prefix \texttt{bd451f8b\allowbreak 76a2b4f8}), and zero-float Python verifiers are archived at \url{https://github.com/Aargau/katz-tao-four-slope} (and in \texttt{anc/} of the companion bundle). None of the verifiers uses floating-point arithmetic or third-party Python packages; an abstract-syntax-tree check confirms zero \texttt{float} literals and zero \texttt{float()} calls across \nolinkurl{verifiers/*.py}.
 
 From the repository root, once the precompiled Mathlib~4 cache is fetched, proof verification runs via:
 \begin{verbatim}
