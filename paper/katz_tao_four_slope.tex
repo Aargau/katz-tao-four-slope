@@ -1,0 +1,725 @@
+\pdfoutput=1
+\documentclass[11pt]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{xurl}
+\usepackage{hyperref}
+\usepackage{microtype}
+\raggedbottom
+
+\renewcommand{\UrlBreaks}{\do\/\do\_\do\-}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{conjecture}[theorem]{Conjecture}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\Q}{\mathbb{Q}}
+\newcommand{\Z}{\mathbb{Z}}
+\newcommand{\N}{\mathbb{N}}
+\newcommand{\Fp}{\mathbb{F}_p}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Prob}{\mathbb{P}}
+\newcommand{\Ing}{\mathrm{Ing}}
+\newcommand{\supp}{\operatorname{supp}}
+
+\title[The Four-Slope Katz--Tao Sum--Difference Exponent]{The Four-Slope Katz--Tao Sum--Difference Exponent: Stationary Constructions, Combinatorial and Entropic Reductions, and Linear-Representability Obstructions}
+
+\author{Justin Bronder}
+\address{Corabo Inc., San Jose, CA, USA}
+\email{bronder@corabo.com}
+\thanks{ORCID: \href{https://orcid.org/0009-0006-0452-8314}{0009-0006-0452-8314}.}
+\date{December 11, 2026}
+\subjclass[2020]{11B30, 94A17, 05D99, 68V20}
+\keywords{Katz--Tao sum--difference exponent, arithmetic Kakeya problem, Shannon entropy, polymatroid representability, additive energy, Lean~4}
+
+\begin{document}
+
+\begin{abstract}
+The four-slope Katz--Tao sum--difference constant $C_{3c} = \mathrm{SD}(\{0,1,2,\infty\};-1)$ is the smallest $\alpha$ such that $|A \stackrel{\mathcal{G}}{-} B| \le \max(|A|,|B|,|A \stackrel{\mathcal{G}}{+} B|,|A \stackrel{\mathcal{G}}{+} 2B|)^\alpha$ for all finite nonempty $A,B \subset \R$ and $\mathcal{G} \subseteq A \times B$, equivalently $\sup H(X-Y)/\max(H(X),H(Y),H(X+Y),H(X+2Y))$ over finitely supported $\Z^2$-laws $(X,Y)$ with nonconstant denominator. Katz and Tao (1999) proved $C_{3c} \le 7/4 = 1.75$. We analyze $[1.674894\dots, 1.75]$ from both sides.
+
+First, a $73+75$-atom stationary integer truncation certifies $C_{3c} > 1.67489421130711623021\dots$ (exceeding Jaswal's $51+47$-atom bound by $+1.4525 \times 10^{-18}$ and Pinho's $71+71$-atom bound by $+7.4002 \times 10^{-42}$), whereas over discrete abelian groups $2$-torsion yields $C_{3c}^{\mathrm{all}} \ge 1.6780073994137329$ and forces $w_y + w_s \ge 1$ in all-group weighted bounds. Every finite $\Z^2$-law in $(1, 1.707036313]$ admits a strict finite improvement, while fixed-support products exhibit an all-$k$ $\chi^2$ curvature gap $\delta = 1/256$.
+
+Second, we formalize in Lean~4 a shared-difference triple-multiplicity theorem, rule out one-dimensional support intermediates via two-copy Bohr hashing, prove a four-edge rectangle overlap bound $F^{-11/2} \le \rho(E) \le 1$ ($F = N^{7/4}/|E|$), and prove an all-group cycle bound $4D + 3Q_{\mathrm{dec}} + I_{\mathrm{self}} \le 7M$ whose zero-glue slice is capped at $3/2$ and approached asymptotically on an affine-incidence family.
+
+Third, explicit $\mathbb{F}_{10007}$ subspace models show that $\Z[1/2]$-divisibility, independent $k$-copy non-Shannon/conditional-KT cuts, and a frozen $2 \times 2$ common-$C$ rectangle-square relaxation all stall at $7/4$.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}
+\label{sec:intro}
+
+Partial sum--difference exponents originated in Bourgain's work on the Kakeya conjecture~\cite{Bourgain1999} and Katz and Tao's arithmetic projection framework~\cite{KatzTao1999,KatzTao2002}; see Gyarmati, Hennecart, and Ruzsa~\cite{GHR2007}, Lemm~\cite{Lemm2015}, and Green and Ruzsa~\cite{GreenRuzsa2019} for systematic developments. Given rational slopes $R \subset \Q \cup \{\infty\}$ and a target slope $s_0 \notin R$, the constant $\mathrm{SD}(R; s_0)$ governs how large the partial image along $s_0$ of a bipartite graph $\mathcal{G} \subseteq A \times B \subset \R^2$ can be when the images along all slopes in $R$ have cardinality at most $N$.
+
+For the four-slope set $R = \{0, 1, 2, \infty\}$ and target slope $s_0 = -1$ (tracked as Problem~$3\mathrm{c}$ in Tao's optimization benchmark~\cite{TaoOpt3c}), write $A \stackrel{\mathcal{G}}{\pm} rB := \{a \pm rb : (a,b) \in \mathcal{G}\}$. The constant $C_{3c} := \mathrm{SD}(\{0,1,2,\infty\}; -1)$ is the smallest exponent such that
+\begin{equation}\label{eq:c3c-comb}
+  \bigl|A \stackrel{\mathcal{G}}{-} B\bigr| \;\le\; \max\bigl(|A|,\, |B|,\, \bigl|A \stackrel{\mathcal{G}}{+} B\bigr|,\, \bigl|A \stackrel{\mathcal{G}}{+} 2B\bigr|\bigr)^{C_{3c}}
+\end{equation}
+for all finite nonempty $A, B \subset \R$ and $\mathcal{G} \subseteq A \times B$ (equivalently $A, B \subset \Z$, via torsion-free $\Q$-linear projection). By the entropy--combinatorics equivalence of Green and Ruzsa~\cite{GreenRuzsa2019}, $C_{3c}$ coincides with the entropic supremum
+\begin{equation}\label{eq:c3c-ent}
+  C_{3c} \;=\; \sup_{(X,Y)} \frac{H(X - Y)}{\max\bigl(H(X),\, H(Y),\, H(X + Y),\, H(X + 2Y)\bigr)}
+\end{equation}
+over finitely supported $\Z^2$-valued random pairs $(X,Y)$ with nonconstant denominator. Allowing $(X,Y)$ in~\eqref{eq:c3c-ent} to take values in $G \times G$ for an arbitrary discrete abelian group $G$ defines the all-group constant $C_{3c}^{\mathrm{all}} \ge C_{3c}$. For any abelian group $G$, we write $G[2] := \{x \in G : 2x = 0\}$ for its $2$-torsion subgroup.
+
+In 1999, Katz and Tao~\cite{KatzTao1999} proved $C_{3c} \le C_{3c}^{\mathrm{all}} \le 7/4 = 1.75$ using the weighted projection bound with weights $(\tfrac12, \tfrac12, \tfrac12, \tfrac14)$ on $(X, Y, X+Y, X+2Y)$. Over $\Z$, lower bounds have progressed from $1.61226$~\cite{Lemm2015} and $1.668$~\cite{GGSWT2025} through recent finite-support entropy certificates: $1.67473389$ on $26$ atoms~\cite{Griego2026}, $1.6747338950208249$ on $95$ atoms~\cite{MI2026}, $1.6747338950414058$ on $147$ atoms~\cite{Lin2026,Toledo2026a}, $1.674894211307116228764343\dots$ on $51+47$ two-factor atoms~\cite{Jaswal2026,Toledo2026b}, and Pinho's $71+71$-atom bound~\cite{Pinho2026c}
+\[
+  C_{3c} \;>\; 1.674894211307116230216890805426777323505996016\dots.
+\]
+In the sibling benchmarks $C_{3a}$ (Gyarmati--Hennecart--Ruzsa sum--difference, classical bound $4/3$) and $C_{3b} = \mathrm{SD}(\{0,1,\infty\};-1)$ (three-slope Katz--Tao, classical bound $11/6$), classical upper bounds were recently broken using two-copy Mat\'u\v{s}--Csirmaz non-Shannon cuts~\cite{Kleinwaks2026c,Eriksson2026} and seven-vertex conditional-copy group-shift exchangeability~\cite{Farnamfar2026,Iqbal2026f}. On $C_{3c}$, however, $7/4$ has stood since 1999.
+
+\subsection{Main results and reader's guide}
+\label{subsec:main-results}
+
+While $7/4$ remains unbroken on $C_{3c}$, our results establish a two-sided structural picture of the interval $[1.674894\dots, 1.75]$: on the lower-bound side, finite integer supports cannot attain the supremum anywhere at or below $1.707036313$ and climb locally along a rigid one-dimensional stationary series whose dual weights violate $2$-torsion constraints; on the upper-bound side, explicit linear-subspace representations over $\mathbb{F}_{10007}$ absorb scalar divisibility, independent-copy non-Shannon cuts, blockwise conditional Katz--Tao cuts, and the frozen $2 \times 2$ common-$C$ rectangle-square relaxation at $7/4$, isolating a reversible self-glue stability threshold at $3/2$. Table~\ref{tab:summary} summarizes our main proved results.
+
+\begin{table}[ht]
+\centering
+\caption{Summary of proved bounds, reductions, and representability obstructions.}\label{tab:summary}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.23\textwidth}>{\raggedright\arraybackslash}p{0.14\textwidth}>{\raggedright\arraybackslash}p{0.37\textwidth}>{\raggedright\arraybackslash}p{0.16\textwidth}@{}}
+\toprule
+\textbf{Result / Object} & \textbf{Domain} & \textbf{Proved Statement} & \textbf{Verification} \\
+\midrule
+$73+75$-atom stationary truncation (Thm.~\ref{thm:z-lower}) & $\Z$ (torsion-free) & $C_{3c} > \text{lower endpoint of~\eqref{eq:z-enclosure}}$ (beats~\cite{Jaswal2026,Pinho2026c} by $+1.45\cdot 10^{-18}$, $+7.40\cdot 10^{-42}$) & Exact $2^{-180}$ rational interval \\
+Finite-abelian torsion witness \& floor (Thm.~\ref{thm:finab}) & All discrete abelian $G$ & $C_{3c}^{\mathrm{all}} \ge 1.6780073994137329$; all-group weights obey $w_y + w_s \ge 1$ & Exact $2^{-180}$ rational interval \\
+Two-stage chain-rule identity (Prop.~\ref{prop:chain-rule}) & Arbitrary abelian $G$ & If $Q_{\mathrm{dec}}(Z_1)=0$, $R_w(Z_1,Z_2) \le R_w(Z_1) + \max_{z_1} R_w(Z_2 \mid Z_1=z_1)$ & Hand proof \\
+Finite-support non-attainment (Thm.~\ref{thm:nonattainment}) & Finite laws on $\Z^2$ & Every finite $\Z^2$-law with $1 < D/M \le 1.707036313$ admits a strict finite improvement & Hand proof + exact rational helpers \\
+All-$k$ product $\chi^2$ curvature gap (Thm.~\ref{thm:curvature}) & $k$-fold products on $(\Z^2)^k$ & Spectral gap $\delta = 1/256$ and $R_{w^*}(Q) \le k \cdot 10^{-48} - \chi^2(Q\Vert P)/1024$ & Exact Bareiss pivots ($73/73, 75/75$) \\
+Shared-difference triple multiplicity (Thm.~\ref{thm:kt4}) & Finite $d$-injective $E \subset \Z^2$ & $\ge L/2$ differences simultaneously populate $2U_{\mathrm{ret}}+U_{\mathrm{ret}}$, $U_{\mathrm{ret}}+Z_{\mathrm{ret}}$, $Z_{\mathrm{ret}}+2Z_{\mathrm{ret}}$ & Lean~4 ($0$ \texttt{sorry}) + Python replay \\
+Bohr-hash dissociation (Thm.~\ref{thm:bohr}) & Finite $d$-injective $E \subset \Z^2$ & Refutes $\min_i M_i \le C K^2 N^{7/4-\eta}$ for $\kappa > 0.07511$; circular at $\kappa = 1/100$ & Hand proof + $b=4$, $b=400$ checks \\
+$4$-edge rectangle overlap \& $K_{2,2}$ squares (Thm.~\ref{thm:rectangles}) & Finite $d$-injective $E \subset \Z^2$ & Tensor-multiplicative $F^{-11/2} \le \rho(E) \le 1$ and $\sum_C \#K_{2,2}(C) \ge N^{5-16\gamma}/256$ & Hand proof + $287$ graphs on $3\times 3$ \\
+Subgroup \& self-glue cycle bounds (Prop.~\ref{prop:subgroup}, Thm.~\ref{thm:selfglue}) & Arbitrary abelian $G$ & Subgroup cap $3/2$ ($4/3$ if $G[2]=\{0\}$); $4D + 3Q_{\mathrm{dec}} + I_{\mathrm{self}} \le 7M$, zero-glue slice $\le 3/2$ & Hand proof \\
+$\mathbb{F}_{10007}$ linear obstructions (Thms.~\ref{thm:m4-linear}--\ref{thm:square-20d}) & Subspace polymatroids & $\Q$-closed $M_4^*$ ($\dim 12$), all-$k$ copies ($\dim 7k$), and frozen $2\times 2$ square ($\dim 20$) hit $7/4$ & Hand proof + exact $\mathbb{F}_{10007}$ checkers \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{enumerate}[label=\textbf{\arabic*.},leftmargin=*]
+  \item \textbf{Stationary integer constructions, torsion separation, non-attainment, and product curvature (Sections~\ref{sec:constructions}--\ref{sec:rigidity}).} After showing that difference-injective laws achieve both $C_{3c}$ and $C_{3c}^{\mathrm{all}}$ (Lemma~\ref{lem:qdec-zero}), we use boundary-atom pricing and log-mass Newton stationarity to extend the two-factor one-dimensional integer truncation to $73$ and $75$ difference-injective atoms, certifying the $50$-digit lower bound~\eqref{eq:z-enclosure} on $C_{3c}$ (Theorem~\ref{thm:z-lower}, exceeding~\cite{Pinho2026c} by $+7.4002 \times 10^{-42}$). Theorem~\ref{thm:nonattainment} explains why finite truncations continue yielding minute strict gains: via extreme-difference productivity and rational helper balancing, every finitely supported $\Z^2$-law in $(1, 1.707036313]$ can be strictly improved by enlarging its support. On fixed product supports, fraction-free Bareiss elimination certifies that every $k$-fold product $P$ ($k \ge 1$) of our $73$- and $75$-atom laws is a $10^{-48}$-approximate stationary point of $R_{w^*}$ with dimension-independent Hessian spectral gap $\delta = 1/256$ (Theorem~\ref{thm:curvature}), while Proposition~\ref{prop:chain-rule} bounds fixed-price reduced cost under one-way conditioning over any difference-injective first stage. In abelian groups with $G[2] \ne \{0\}$, setting $X \equiv 0$ and nonconstant $Y = W$ supported on $G[2]$ forces $w_y + w_s \ge 1$ in every all-group linear inequality and coupling torsion with cyclic factors yields $C_{3c}^{\mathrm{all}} \ge 1.6780073994137329$ (Theorem~\ref{thm:finab}).
+  \item \textbf{Combinatorial and entropic upper-bound reductions (Sections~\ref{sec:combinatorial}--\ref{sec:selfglue}).} For any finite nonempty difference-injective $E \subset \Z^2$ of size $L = N^{7/4}/F$ (notations defined in Section~\ref{sec:combinatorial}), Theorem~\ref{thm:kt4} (formalized in Lean~4) proves that at least $L/2$ differences $d$ simultaneously generate $\ge N/(2K^2)$ high-multiplicity shifts $t$ across $R_1$ on $2U_{\mathrm{ret}}+U_{\mathrm{ret}}$, $R_2$ on $U_{\mathrm{ret}}+Z_{\mathrm{ret}}$, and $R_3$ on $Z_{\mathrm{ret}}+2Z_{\mathrm{ret}}$ ($K = 4096 F^2$). Theorem~\ref{thm:bohr} proves via two-copy Bohr hashing that bounding the one-dimensional high-multiplicity supports $M_i$ in $F \le N^\kappa$ is circular at $\kappa = 1/100$ (requiring $L \le N^{1.74}$) and unconditionally false for $\kappa > 0.07511$. Passing to four-edge ordered rectangles in $E^4$ yields the injective reversible code $t_h - y_f - 2y_g = d_e$, a tensor-multiplicative three-row overlap statistic satisfying $F^{-11/2} \le \rho(E) \le 1$, and $2 \times 2$ common-$C$ bipartite square counts (Theorem~\ref{thm:rectangles}). Entropically, Section~\ref{sec:selfglue} establishes sharp subgroup ceilings and the all-group cycle inequality $4D + 3Q_{\mathrm{dec}} + I_{\mathrm{self}} \le 7M$ (Theorem~\ref{thm:selfglue}), whose zero-glue slice $I_{\mathrm{self}} = 0$ is capped at $3/2$ and approached asymptotically ($D/M = 3/2$, $I_{\mathrm{self}}/M \to 0$) on an affine-plane incidence family $Z_q$.
+  \item \textbf{Linear-representability obstructions at $7/4$ (Section~\ref{sec:polymatroid}).} In characteristic $p = 10007$ (where $2$ and $3$ are invertible), scalar doubling and tripling preserve every subspace jointly with arbitrary side information; an explicit $12$-dimensional subspace model realizes the $106$-flat $\Q$-closed lattice of the minimal four-slope page $M_4^*$ at $7/4$ and absorbs $201$ of $203$ unanchored cross-forms in $[-2,2]^4$ individually (Theorem~\ref{thm:m4-linear}). For arbitrary numbers of independent copies, a $7$-dimensional Vandermonde block construction over $\mathbb{F}_{10007}^{7k}$ satisfies all rational cross-form determinations, copy permutations, universal information inequalities, and scalar conditional Katz--Tao cuts at $7/4$, while Möbius cross-ratio inspection shows $\{X,Y,X+Y,X+2Y\}$ lacks the slope-swapping involution of $C_{3b}$ (Theorem~\ref{thm:vandermonde-7d}). Finally, we exhibit a non-generic subspace model in $\mathbb{F}_{10007}^{20}$ satisfying all local closures, graph joins, column caps, and cross-cell decodings of the frozen $2 \times 2$ common-$C$ rectangle-square relaxation at deficit $\gamma = 0$, and isolate four broader conditional Katz--Tao cuts omitted by its frozen generator family (Theorem~\ref{thm:square-20d}).
+\end{enumerate}
+
+\begin{conjecture}[Stationary limit and strict gap below $7/4$]\label{conj:stationary}
+$C_{3c} \le C_{3c}^{\mathrm{all}} < 7/4$, and $C_{3c} = \alpha^*_\infty$, where $\alpha^*_\infty \approx 1.674894211307116230\dots$ denotes the infinite-support supremum of the one-dimensional two-factor stationary family of Section~\ref{subsec:z-lower}.
+\end{conjecture}
+
+\noindent\textbf{Checkability and organization.} Section~\ref{sec:prelims}, Lemma~\ref{lem:qdec-zero}, Proposition~\ref{prop:chain-rule}, Section~\ref{sec:selfglue}, and Theorem~\ref{thm:vandermonde-7d} are self-contained for hand verification. Theorems~\ref{thm:z-lower}, \ref{thm:finab}, \ref{thm:nonattainment}, and~\ref{thm:curvature} combine analytic proofs with zero-float outward-rounded rational interval and Bareiss integer-pivot verifiers (\nolinkurl{verifiers/verify_lower_bounds_and_rigidity.py}). Theorem~\ref{thm:kt4} is formalized unconditionally in Lean~4.36.0 (\nolinkurl{lean/Dec2026Bounds/KatzTaoFourSlope.lean}, verified with zero \texttt{sorry} and zero \texttt{native\_decide}), and Theorems~\ref{thm:bohr}, \ref{thm:rectangles}, \ref{thm:m4-linear}, and~\ref{thm:square-20d} pair algebraic proofs with zero-float Python checkers (\nolinkurl{verifiers/verify_combinatorial_reductions.py} and \nolinkurl{verifiers/verify_polymatroid_obstructions.py}).
+
+\subsection{Preliminaries, coordinate bridge, and entropy transfer}
+\label{sec:prelims}
+
+Let $Z = (X, Y)$ be a finitely supported random variable valued in $G \times G$ for an abelian group $G$. Write the four good projections and target difference as
+\begin{equation}\label{eq:five-forms}
+  \pi_x(Z) := X,\quad \pi_y(Z) := Y,\quad \pi_s(Z) := S = X + Y,\quad \pi_t(Z) := T = X + 2Y,\quad d(Z) := X - Y.
+\end{equation}
+Using natural logarithms ($\ln$) throughout, the discrete Shannon entropy of $U$ with mass function $p_U$ is $H(U) := -\sum_{u} p_U(u)\ln p_U(u)$ ($0\ln 0 := 0$). Conditional entropy $H(U \mid V) := H(U,V) - H(V)$, mutual information $I(U;V) := H(U) + H(V) - H(U,V)$, and conditional mutual information $I(U;V \mid W) := H(U,W) + H(V,W) - H(U,V,W) - H(W) \ge 0$ obey the standard chain rule and submodularity. All entropy ratios and homogeneous linear inequalities are invariant under change of logarithm base.
+
+For $Z = (X,Y)$, we set throughout:
+\[
+  H_\pi := H(\pi(Z)) \ \ (\pi \in \{x,y,s,t\}), \quad
+  M(Z) := \max(H_x, H_y, H_s, H_t), \quad
+  D(Z) := H(d(Z)),
+\]
+and denote the \emph{difference-decoding loss} by $Q_{\mathrm{dec}}(Z) := H(Z \mid d(Z)) = H(X,Y) - H(X-Y) \ge 0$. Thus $Q_{\mathrm{dec}}(Z) = 0$ if and only if $d(x,y) = x - y$ is injective on $\supp(Z)$. For weights $w = (w_x, w_y, w_s, w_t) \in [0,\infty)^4$, the \emph{weighted reduced cost} is
+\begin{equation}\label{eq:reduced-cost}
+  R_w(Z) \;:=\; D(Z) - \sum_{\pi \in \{x,y,s,t\}} w_\pi H_\pi(Z).
+\end{equation}
+If $Z_1, \dots, Z_m$ are independent finitely supported pairs on $\Z^2$ with multiplicities $n_1, \dots, n_m \in \N$ and every form in~\eqref{eq:five-forms} on $\supp(Z_j)$ has absolute value strictly below $B/2$ for an integer radix $B \ge 2$, packing the $N_{\mathrm{tot}} = \sum_j n_j$ independent coordinates into $(\widetilde{X}, \widetilde{Y}) = \bigl(\sum_{r=0}^{N_{\mathrm{tot}}-1} X^{(r)} B^r, \sum_{r=0}^{N_{\mathrm{tot}}-1} Y^{(r)} B^r\bigr) \in \Z^2$ is bijective on all five forms~\eqref{eq:five-forms}. Hence $D(\widetilde{Z}) = \sum_j n_j D(Z_j)$ and $H_\pi(\widetilde{Z}) = \sum_j n_j H_\pi(Z_j)$, transferring finite products directly to single $\Z^2$-valued laws and, by asymptotic typical-type-class sampling~\cite{GreenRuzsa2019}, to finite set configurations in~\eqref{eq:c3c-comb}.
+
+\medskip
+\noindent\textbf{Coordinate bridge between $(X,Y)$ and $(x,s)$.} In Section~\ref{sec:combinatorial}, Theorem~\ref{thm:square-20d}, and the Lean~4 formalization, configurations are parametrized by $x := X$ and $s := X + Y$. Under the $\mathrm{GL}_2(\Z)$ bijection $(X,Y) \mapsto (x,s) = (X, X+Y)$ with inverse $(x,s) \mapsto (x, s-x)$, the five linear forms~\eqref{eq:five-forms} become identically
+\begin{equation}\label{eq:xs-bridge}
+\begin{aligned}
+  x &= X, \qquad s = X + Y, \qquad y(x,s) := s - x = Y, \\
+  t(x,s) &:= 2s - x = X + 2Y, \qquad d(x,s) := 2x - s = X - Y.
+\end{aligned}
+\end{equation}
+Every projection cardinality and entropy is therefore identical across the $(X,Y)$ presentation (Sections~\ref{sec:constructions}--\ref{sec:rigidity}, Section~\ref{sec:selfglue}, and Theorems~\ref{thm:m4-linear}--\ref{thm:vandermonde-7d}) and the $(x,s)$ presentation (Section~\ref{sec:combinatorial} and Theorem~\ref{thm:square-20d}).
+
+\section{Stationary Constructions, Torsion Separation, and Multiscale Survey}
+\label{sec:constructions}
+
+\subsection{Gibbs reduction, boundary pricing, and the \texorpdfstring{$73+75$}{73+75}-atom integer certificate}
+\label{subsec:z-lower}
+
+At fixed dual weights $w = (w_x, w_y, w_s, w_t) \in [0,\infty)^4$, maximizing $R_w(P)$ over probability distributions $P$ on any finite nonempty subset $\Omega \subset G \times G$ of an abelian group $G$ obeys the Gibbs variational identity (with convention $0^0 := 1$ whenever $w_\pi = 0$):
+\begin{equation}\label{eq:gibbs-variational}
+  \max_{P \in \Delta(\Omega)} R_w(P) \;=\; \ln \max_{\{q_\pi\}} \sum_{d \in d(\Omega)} \max_{z \in \Omega :\, d(z)=d} \prod_{\pi \in \{x,y,s,t\}} q_\pi(\pi(z))^{w_\pi},
+\end{equation}
+where each $q_\pi$ ranges over distributions on $\pi(\Omega)$. Indeed, using the variational identity $-H_\pi(P) = \max_{q_\pi} \E_P[\ln q_\pi(\pi(Z))]$, exchanging the two maxima over compact simplices, selecting one maximizing representative $z_d \in \Omega$ per fiber $d \in d(\Omega)$, and maximizing $H(\rho) + \sum_d \rho_d g_d$ over fiber masses $\rho_d = \sum_{d(z)=d} P(z)$ yields~\eqref{eq:gibbs-variational} and shows that the maximum is attained on a difference-injective subset $\{z_d : d \in d(\Omega)\} \subseteq \Omega$.
+
+\begin{lemma}[Difference-injective sufficiency for $C_{3c}$ and $C_{3c}^{\mathrm{all}}$]\label{lem:qdec-zero}
+Both $C_{3c}$ and $C_{3c}^{\mathrm{all}}$ coincide with the corresponding suprema restricted to difference-injective finitely supported laws ($Q_{\mathrm{dec}}(Z) = 0$).
+\end{lemma}
+
+\begin{proof}
+Let $\mathcal{C}$ be either $\{\Z\}$ (closed under products via base-$B$ digit packing) or the class of all discrete abelian groups (closed under direct products $G_1 \times G_2$), and let $\alpha_{\mathrm{inj}}$ be the supremum of $D(Z)/M(Z)$ over finitely supported difference-injective laws in $\mathcal{C}$ with $M(Z) > 0$. Because independent products preserve $Q_{\mathrm{dec}} = 0$ and add entropy vectors $v(Z) := (H_x(Z), H_y(Z), H_s(Z), H_t(Z), D(Z)) \in \R_{\ge 0}^5$, rational multiplicity approximation makes $\mathcal{K} := \operatorname{cl}\{\lambda v(Z) + (u, -\eta) : \lambda \ge 0,\ Q_{\mathrm{dec}}(Z) = 0,\ u \in \R_{\ge 0}^4,\ \eta \ge 0\}$ a closed convex cone. For every $\epsilon > 0$, $(1,1,1,1,\alpha_{\mathrm{inj}} + \epsilon) \notin \mathcal{K}$ (otherwise $\liminf \lambda_n D(Z_n) \ge \alpha_{\mathrm{inj}} + \epsilon$ while $\limsup \lambda_n M(Z_n) \le 1$). Hahn--Banach separation yields a linear functional $\sum_\pi a_\pi h_\pi - b d \ge 0$ on $\mathcal{K}$ strictly negative at $(1,1,1,1,\alpha_{\mathrm{inj}}+\epsilon)$; evaluating on the coordinate rays $(e_\pi,0), (0,-1) \in \mathcal{K}$ gives $a_\pi \ge 0$ and $b > 0$, so $w_\pi := a_\pi / b \ge 0$ satisfies $\sum_\pi w_\pi < \alpha_{\mathrm{inj}} + \epsilon$ and $R_w(Z') \le 0$ for all difference-injective $Z'$ in $\mathcal{C}$. By~\eqref{eq:gibbs-variational}, $\max_{P \in \Delta(\Omega)} R_w(P)$ on any finite $\Omega \subset G^2$ ($G \in \mathcal{C}$) is attained at a difference-injective law, so $R_w(Z) \le 0$ and $D(Z) \le (\sum_\pi w_\pi) M(Z) \le (\alpha_{\mathrm{inj}} + \epsilon)M(Z)$ for every finitely supported law $Z$ in $\mathcal{C}$. Letting $\epsilon \downarrow 0$ concludes the proof.
+\end{proof}
+
+On $\Z^2$, any interior KKT stationary law $p = \{p_d\}_{d \in \mathcal{D}}$ of $R_w$ on a difference-injective section $f : \mathcal{D} \to \Z^2$ satisfies
+\begin{equation}\label{eq:kkt-stationary}
+  \ln p_d \;=\; \sum_{\pi \in \{x,y,s,t\}} w_\pi \ln q_\pi\bigl(\pi(f(d))\bigr) - R_w(p) \qquad (d \in \mathcal{D}),
+\end{equation}
+with $q_\pi$ the induced marginals. Time-sharing two factors $f_0, f_1$ with shares $(\theta, 1-\theta)$ (approximated to arbitrary precision by integer multiplicities $(n_0, n_1)$) so that $\theta H_\pi(p^{(0)}) + (1-\theta) H_\pi(p^{(1)}) = M$ for all four projections and $R_w(p^{(0)}) = R_w(p^{(1)}) = 0$ pins $\sum_\pi w_\pi = D/M$.
+
+To extend a finite stationary truncation $\{f(d) : d \in \mathcal{D}\}$ beyond its difference support, adjoin one fresh difference atom $z_*$ ($d(z_*) \notin \mathcal{D}$) of mass $p > 0$, scaling existing masses by $1 - p$. Let $\mathcal{M} := \{\pi : \pi(z_*) \notin \pi(f(\mathcal{D}))\}$ be the projections where $z_*$ introduces a new label, set $m := \sum_{\pi \in \mathcal{M}} w_\pi$, and set $a := \prod_{\pi \notin \mathcal{M}} q_\pi(\pi(z_*))^{w_\pi}$. At $R_w \approx 0$, expanding the mixing entropies to first order in $p$ gives
+\begin{equation}\label{eq:boundary-gain}
+  \Delta R_w(p) \;=\; p\bigl[(1 - m)(1 - \ln p) + \ln a\bigr] + O(p^2).
+\end{equation}
+Whenever $m < 1$ (for instance, relative to a base truncation on $|d| \le 20$, $m = 0$ at $z_* = (12, -10)$ with fresh difference $d = 22$, where all four projection values already exist, or $m = w_y + w_t \approx 0.8198 < 1$ at $z_* = (10,-11)$ covering $d = 21$), choosing $p$ sufficiently small makes~\eqref{eq:boundary-gain} strictly positive, ranked to first order at $p^* = a^{1/(1-m)} \ll 1$ by $(1-m)a^{1/(1-m)}$. Iterating symmetric greedy extensions through $|d| \le 38$ with $78$-digit log-mass Newton polishing and rationalizing atom masses at integer scale $10^{120}$ produces centrally symmetric difference-injective laws on $73$ atoms ($d \in [-36,36]$) and $75$ atoms ($d \in [-36,36] \cup \{\pm 38\}$) at stationary dual weights
+\begin{equation}\label{eq:w-star}
+\begin{aligned}
+  w^* &\;\approx\; (0.437657727195,\; 0.567962654559,\; 0.417401296718,\; 0.251872532836), \\
+  \theta^* &\;\approx\; 0.6095862724.
+\end{aligned}
+\end{equation}
+
+\begin{theorem}[Certified $73+75$-atom integer lower bound]\label{thm:z-lower}
+Let $(Z_0, Z_1)$ be the centrally symmetric difference-injective integer laws on $73$ and $75$ atoms of $\Z^2$ with positive integer weights and integer multiplicities $(n_0, n_1)$ in \textup{\texttt{witness\_\allowbreak z\_\allowbreak 73x75.json}}. Every linear form in~\eqref{eq:five-forms} has magnitude at most $38 < 128$ on both supports, so base-$256$ digit packing embeds the product bijectively into a single $\Z^2$-valued law $\widetilde{Z}$ satisfying
+\begin{multline}\label{eq:z-enclosure}
+  1.67489421130711623021689080542677732350600341673185 \;\le\; \frac{D(\widetilde{Z})}{M(\widetilde{Z})} \\
+  \;\le\; 1.67489421130711623021689080542677732350600341673195.
+\end{multline}
+Consequently (with strictness by Theorem~\ref{thm:nonattainment}, since~\eqref{eq:z-enclosure} lies below $1.707036313$), $C_{3c}$ strictly exceeds the lower endpoint in~\eqref{eq:z-enclosure}, improving Jaswal's $51+47$-atom bound~\cite{Jaswal2026,Toledo2026b} by $+1.4525 \times 10^{-18}$ and Pinho's $71+71$-atom bound~\cite{Pinho2026c} by $+7.4002 \times 10^{-42}$.
+\end{theorem}
+
+\begin{proof}
+Difference injectivity ($|d(\supp Z_0)| = 73$, $|d(\supp Z_1)| = 75$) and $\max_\pi |\pi(x,y)| \le 38 < 128$ hold by finite inspection. Enclose $\ln 2 = 2\operatorname{atanh}(1/3)$ and, for each integer $n \ge 1$ with $k = \lfloor \log_2 n\rfloor$ and $0 \le u = (n - 2^k)/(n + 2^k) < 1/3$, enclose $\ln n = k \ln 2 + 2\operatorname{atanh}(u)$ by truncating $2\operatorname{atanh}$ at $70$ terms with geometric remainder $\le 9 / (4\cdot 141 \cdot 3^{141})$ over integer scale $2^{180}$ ($k \lesssim 400$). This yields rigorous outward rational intervals $[\underline{H}_\pi, \overline{H}_\pi]$ for all ten factor entropies. Evaluating both $(n_0 \underline{D}(Z_0) + n_1 \underline{D}(Z_1)) / \max_\pi \bigl(n_0 \overline{H}_\pi(Z_0) + n_1 \overline{H}_\pi(Z_1)\bigr)$ and $(n_0 \overline{D}(Z_0) + n_1 \overline{D}(Z_1)) / \max_\pi \bigl(n_0 \underline{H}_\pi(Z_0) + n_1 \underline{H}_\pi(Z_1)\bigr)$ in exact $\Q$ arithmetic (\nolinkurl{verifiers/verify_lower_bounds_and_rigidity.py}) certifies~\eqref{eq:z-enclosure}.
+\end{proof}
+
+\subsection{Torsion separation and weighted-inequality floors}
+\label{subsec:torsion}
+
+In~\eqref{eq:w-star}, the stationary $\Z$ multipliers satisfy $w_y^* + w_s^* \approx 0.98536395 < 1$. Over finite abelian groups with $2$-torsion, any such inequality fails on an explicit degenerate ray, and coupling torsion tags with cyclic factors lifts $C_{3c}^{\mathrm{all}}$ above $1.6780073994$.
+
+\begin{theorem}[Finite-abelian lower bound and weighted floors]\label{thm:finab}
+\leavevmode
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=*]
+  \item \textbf{$2$-torsion equality ray and all-group weight floor.} Let $G$ be any abelian group with $G[2] \ne \{0\}$. Setting $X \equiv 0$ and $Y = W$ for any nonconstant finitely supported random variable $W$ on $G[2]$ yields $(H_x, H_y, H_s, H_t, D) = (0, H(W), H(W), 0, H(W))$ with $Q_{\mathrm{dec}} = 0$ and $H(W) > 0$. Consequently, every weighted inequality $D(Z) \le \sum_{\pi \in \{x,y,s,t\}} w_\pi H_\pi(Z)$ valid for all finite abelian groups satisfies $w_y + w_s \ge 1$.
+  \item \textbf{Certified finite-abelian separation witness.} Over the finite abelian group $G_{\mathrm{fin}} := (\Z/35\Z \oplus \Z/2\Z)^{29909} \oplus (\Z/31\Z)^{13489}$, the product distribution $\mu_A^{\otimes 29909} \otimes \mu_B^{\otimes 13489}$ whose factor laws $\mu_A, \mu_B$ are recorded in \textup{\texttt{witness\_\allowbreak finab\_\allowbreak 1678.json}} satisfies $Q_{\mathrm{dec}} = 0$ and
+  \begin{equation}\label{eq:finab-enclosure}
+    1.6780073994137329 \;\le\; \frac{D}{M} \;\le\; 1.6780073994137330,
+  \end{equation}
+  so $C_{3c}^{\mathrm{all}} \ge 1.6780073994137329$.
+  \item \textbf{Torsion-free Katz--Tao-proportioned floor.} For the normalized Katz--Tao weights $\lambda_{\mathrm{KT}} := (\tfrac27, \tfrac27, \tfrac27, \tfrac17)$, an explicit $13$-atom law on $[-5,1]\times[-1,5] \subset \Z^2$ (verified in \textup{\texttt{verify\_\allowbreak lower\_\allowbreak bounds\_\allowbreak and\_\allowbreak rigidity.py}}) certifies the weighted-ratio lower bound
+  \[
+    \sup_{Z \text{ on } \Z^2} \frac{D(Z)}{\sum_{\pi \in \{x,y,s,t\}} \lambda_{\mathrm{KT},\pi} H_\pi(Z)} \;\ge\; 1.691349883220.
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(i), $2W = 0$ implies $X + Y = W$, $X + 2Y = 0$, and $X - Y = -W = W$, giving $H_x = H_t = 0$ and $H_y = H_s = D = H(W) > 0$, whence $w_y + w_s \ge 1$. Parts~(ii) and~(iii) follow by exact integer histogram pushforwards on $\Z/35\Z \oplus \Z/2\Z$, $\Z/31\Z$, and $\Z^2$ enclosed via the $2^{-180}$ outward $\operatorname{atanh}$ bounds of Theorem~\ref{thm:z-lower}. (Note that~(iii) bounds a fixed weighted average rather than $D/M$, since its four marginals are unequal.)
+\end{proof}
+
+\subsection{Two-stage chain-rule identity and multiscale constructive survey}
+\label{subsec:multiscale}
+
+To test whether multi-stage fiber recycling, carry coupling, or higher-dimensional lattices can surpass the one-dimensional stationary limit $\alpha^*_\infty$, we first bound fixed-price reduced cost under one-way conditional coupling over any difference-injective first stage.
+
+\begin{proposition}[Two-stage chain-rule identity]\label{prop:chain-rule}
+Let $(Z_1, Z_2)$ be any jointly distributed finitely supported two-stage pair on $G_1^2 \times G_2^2$ for abelian groups $G_1, G_2$, viewed as a single law on $(G_1 \times G_2)^2$, and let $w \in [0,\infty)^4$. Writing $d_j = d(Z_j)$, $\pi_j = \pi(Z_j)$, and $R_w(Z_2 \mid Z_1 = z_1) := H(d_2 \mid Z_1 = z_1) - \sum_\pi w_\pi H(\pi_2 \mid Z_1 = z_1)$,
+\begin{equation}\label{eq:chain-rule-rc}
+\begin{aligned}
+  R_w(Z_1, Z_2) &\;=\; R_w(Z_1) + \sum_{z_1} \Prob(Z_1 = z_1)\,R_w(Z_2 \mid Z_1 = z_1) \\
+  &\qquad + I(d_2;\, Z_1 \mid d_1) - \sum_{\pi \in \{x,y,s,t\}} w_\pi\, I(\pi_2;\, Z_1 \mid \pi_1).
+\end{aligned}
+\end{equation}
+In particular, whenever $Q_{\mathrm{dec}}(Z_1) = H(Z_1 \mid d_1) = 0$, we have $I(d_2; Z_1 \mid d_1) = 0$ and $R_w(Z_1, Z_2) \le R_w(Z_1) + \max_{z_1 \in \supp(Z_1)} R_w(Z_2 \mid Z_1 = z_1)$.
+\end{proposition}
+
+\begin{proof}
+Since $Z_1$ determines $d_1 = d(Z_1)$, $H(d_2 \mid Z_1) = H(d_2 \mid Z_1, d_1)$, and therefore $D(Z_1, Z_2) = H(d_1) + H(d_2 \mid d_1) = H(d_1) + H(d_2 \mid Z_1) + I(d_2; Z_1 \mid d_1)$. Likewise, for each $\pi \in \{x,y,s,t\}$, $H(\pi_1, \pi_2) = H(\pi_1) + H(\pi_2 \mid Z_1) + I(\pi_2; Z_1 \mid \pi_1)$. Taking the $w$-weighted combination yields~\eqref{eq:chain-rule-rc}. When $H(Z_1 \mid d_1) = 0$, $0 \le I(d_2; Z_1 \mid d_1) \le H(Z_1 \mid d_1) = 0$, and $I(\pi_2; Z_1 \mid \pi_1) \ge 0$ concludes the proof.
+\end{proof}
+
+We also evaluated four numerical constructive families that allow $Q_{\mathrm{dec}}(Z_1) > 0$ or additive carries across stages: (i)~unconstrained full-box distributions on $[-R,R]^k \times [-R,R]^k \subset \Z^k \times \Z^k$ ($k \in \{1,2,3\}$, up to $2{,}401$ atoms) allowing $Q_{\mathrm{dec}} \ge 0$; (ii)~difference-injective sections $x = 2a, y = -a-b, d = 3a+b$ over shortest-vector shells of root lattices $D_2, A_2, D_3, D_3^*, D_4, E_8$ (up to $58{,}081$ atoms on $E_8$); (iii)~overlapping radix-$B$ carries ($B \in \{2,\dots,25\}$) and $3{,}640$ coprime superpositions $v_1 Z_a + v_2 Z_b$; and (iv)~all $992$ nonconstant two-way binary difference-mask switches on $|d_i| \le 9$. As summarized in Table~\ref{tab:multiscale} (recording empirical optima over the tested families rather than global theorems), every non-one-dimensional mechanism degraded relative to the one-dimensional stationary truncation.
+
+\begin{table}[ht]
+\centering
+\caption{Empirical survey of tested higher-dimensional and multiscale integer families relative to the one-dimensional $73+75$-atom value $1.6748942113\dots$ at stationary weights $w^*$.}\label{tab:multiscale}
+\footnotesize
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{0.34\textwidth}>{\raggedright\arraybackslash}p{0.24\textwidth}>{\raggedright\arraybackslash}p{0.16\textwidth}>{\raggedright\arraybackslash}p{0.16\textwidth}@{}}
+\toprule
+\textbf{Family / Mechanism} & \textbf{Scope Tested} & \textbf{Best $D/M$} & \textbf{$R_{w^*}$ / Diagnostic} \\
+\midrule
+One-dimensional stationary truncation & $73 + 75$ atoms, $|d| \le 38$ & $1.6748942113$ & $|R_{w^*}| < 10^{-48}$ \\
+Carry-coupled radix / coprime pairs & $B \in [2,25]$; $3{,}640$ pairs & $1.67004$ / $1.65532$ & $R_{w^*} < 0$ ($0/3{,}640$ pos.) \\
+Two-way conditional mask switches & $992$ binary masks on $|d_i| \le 9$ & $1.6456783784$ & $R_{w^*} < 0$ ($0/992$ pos.) \\
+Unconstrained boxes ($k \in \{1,2,3\}$) & Up to $2{,}401$ atoms ($Q_{\mathrm{dec}} \ge 0$) & Collapses to $k = 1$ & $Q_{\mathrm{dec}} \to 10^{-13}$ \\
+Root lattices ($D_2, A_2, D_3, D_3^*, D_4, E_8$) & $625$ to $58{,}081$ atoms & $1.67392 \to 1.45130$ & $R_{w^*} < 0$ throughout \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Finite-Support Non-Attainment and All-\texorpdfstring{$k$}{k} Product Curvature Rigidity}
+\label{sec:rigidity}
+
+We now prove that no finitely supported integer distribution can attain the entropic supremum anywhere in $(1, 1.707036313]$, whereas on any fixed product support our $73+75$-atom witness is locally rigid uniformly across product dimension $k \ge 1$.
+
+\begin{theorem}[Finite-support non-attainment]\label{thm:nonattainment}
+Every finitely supported $\Z^2$-valued random pair $Z = (X, Y)$ satisfying $1 < D(Z)/M(Z) \le 1.707036313$ admits another finitely supported $\Z^2$-valued random pair $\widetilde{Z}$ with $D(\widetilde{Z})/M(\widetilde{Z}) > D(Z)/M(Z)$. Consequently, if $C_{3c} \le 1.707036313$, the supremum in~\eqref{eq:c3c-ent} is not attained by any finitely supported integer law.
+\end{theorem}
+
+\begin{proof}
+Let $Z = (X,Y)$ be finitely supported on $\Z^2$ with $M = M(Z) > 0$ and $r := D(Z)/M \in (1, 1.707036313]$; write projection realizations on $\supp(Z)$ in lowercase $(x,y,s,t,d)$. Every good projection $\pi \in \{x,y,s,t\}$ is nonconstant on $\supp(Z)$: if some $\pi(Z)$ were constant, any other projection would determine $(X,Y)$ and hence $d(Z)$, forcing $D(Z) \le M$ against $r > 1$. Thus all four support widths $\Delta\pi := \pi_{\max} - \pi_{\min}$ on $\supp(Z)$ satisfy $\Delta\pi > 0$.
+
+Call an unordered pair of distinct projection types $\{\pi_1, \pi_2\} \subset \{x,y,s,t\}$ \emph{productive} if there exist realized values $u_1 \in \pi_1(\supp Z)$ and $u_2 \in \pi_2(\supp Z)$ whose unique solution $z_* \in \Q^2$ to $(\pi_1(z_*), \pi_2(z_*)) = (u_1, u_2)$ produces a fresh difference $d(z_*) \notin d(\supp Z)$. Because every pair of forms in $\{x,y,s,t\}$ has determinant $\pm 1$ except $\{x,t\}$ (determinant $2$), $z_*$ has denominator $1$ or $2$; dilating that entire copy of $Z$ and $z_*$ by $2$ when $\{\pi_1,\pi_2\} = \{x,t\}$ maps the support into $\Z^2$ while preserving all five entropies and freshness ($2d(z_*) \notin 2d(\supp Z)$). Mixing mass $\epsilon \downarrow 0$ at $z_*$ changes $H_{\pi_1}$ and $H_{\pi_2}$ by $O(\epsilon)$, increases each of the two remaining projection entropies by at most $\epsilon\ln(1/\epsilon) + O(\epsilon)$, and increases $D$ by $\epsilon\ln(1/\epsilon) + O(\epsilon)$.
+
+\emph{Case 1: Both $\{x,s\}$ and $\{y,t\}$ are productive.} Perturb one copy of $Z$ along $\{x,s\}$ with mass $\epsilon$ and an independent copy along $\{y,t\}$ with mass $\epsilon$, and pack them into $\Z^2$. Relative to $2Z$, $D$ gains $2\epsilon\ln(1/\epsilon) + O(\epsilon)$ against at most $\epsilon\ln(1/\epsilon) + O(\epsilon)$ on each of $H_x, H_y, H_s, H_t$. Since $r < 2$, small $\epsilon > 0$ gives strict improvement.
+
+\emph{Case 2: $\{x,s\}$ is not productive.} Let $d_{\max} := \max d(\supp Z)$, attained at $(x_0, y_0) \in \supp(Z)$ with $s_0 = x_0 + y_0$. Since $d = 2x - s$ and $\{x,s\}$ is not productive, $2x_{\max} - s_{\min} \le d_{\max}$, forcing $(x_0, s_0) = (x_{\max}, s_{\min}) \in (\pi_x, \pi_s)(\supp Z)$, at which $y_0 = s_{\min} - x_{\max} = y_{\min}$ and $t_0 = 2s_{\min} - x_{\max} = t_{\min}$ are simultaneously minimal on $\supp(Z)$. Using
+\[
+  d \;=\; s - 2y \;=\; t - 3y \;=\; 3s - 2t,
+\]
+the realized pairs $(s_{\max}, y_{\min})$, $(t_{\max}, y_{\min})$, and $(s_{\max}, t_{\min})$ yield differences $d_{\max} + \Delta s$, $d_{\max} + \Delta t$, and $d_{\max} + 3\Delta s$, all strictly above $d_{\max}$ and therefore fresh. Their complementary cost pairs are $\{x,t\}$, $\{x,s\}$, and $\{x,y\}$: for hub index $i = x$, every $j \ne x$ admits a productive perturbation costing at most $\epsilon\ln(1/\epsilon) + O(\epsilon)$ on $\{i, j\}$ and $O(\epsilon)$ elsewhere.
+
+\emph{Case 3: $\{y,t\}$ is not productive.} Since $d = t - 3y$, non-productivity of $\{y,t\}$ forces $d_{\max} = t_{\max} - 3y_{\min}$ at $(t_0, y_0) = (t_{\max}, y_{\min})$, where $x = t - 2y \le t_{\max} - 2y_{\min} = x_0$ and $s = t - y \le t_{\max} - y_{\min} = s_0$ force $x_0 = x_{\max}$ and $s_0 = s_{\max}$ simultaneously. Then
+\[
+  d \;=\; 2x - s \;=\; \tfrac{1}{2}(3x - t) \;=\; 3s - 2t
+\]
+evaluated at $(x_{\max}, s_{\min})$, $(x_{\max}, t_{\min})$, and $(s_{\max}, t_{\min})$ give fresh differences $d_{\max} + \Delta s$, $d_{\max} + \tfrac12\Delta t$, and $d_{\max} + 2\Delta t$, whose complementary cost pairs $\{y,t\}$, $\{y,s\}$, $\{y,x\}$ form the same three-spoke star centered at hub index $i = y$.
+
+In Case~2 ($i = x$) and Case~3 ($i = y$), choose a finitely supported auxiliary integer law $Z_{\mathrm{aux}}$ with entropies $(h_x, h_y, h_s, h_t, D_h)$ satisfying $h_i \ge 0$ and
+\begin{equation}\label{eq:helper-cond}
+  u \;:=\; \frac{1}{2}\Bigl(\sum_{\pi} h_\pi - 4 h_i\Bigr) > 0 \qquad \text{and} \qquad c_j \;:=\; h_i + u - h_j > 0 \quad (\forall\, j \ne i),
+\end{equation}
+so $h_i + u > 0$ and $\sum_{j \ne i} c_j = u$. Take $3N_{\mathrm{rep}}$ independent copies of $Z$ in three blocks of size $N_{\mathrm{rep}}$ (indexed by $j \ne i$), perturb each copy in block~$j$ along its $\{i,j\}$-cost pair with mass $\epsilon_j := c_j / (N_{\mathrm{rep}}\ln N_{\mathrm{rep}})$, adjoin one independent copy of $Z_{\mathrm{aux}}$, and pack the finite product into $\Z^2$. As $N_{\mathrm{rep}} \to \infty$, since $N_{\mathrm{rep}}\epsilon_j = O(1/\ln N_{\mathrm{rep}}) = o(1)$, block~$j$ changes the two pinned projections by $o(1)$, adds $N_{\mathrm{rep}}\epsilon_j \ln(1/\epsilon_j) + O(N_{\mathrm{rep}}\epsilon_j) = c_j + o(1)$ to $D$, and adds at most $c_j + o(1)$ to $H_i$ and $H_j$. Thus $D_{\mathrm{new}} = 3N_{\mathrm{rep}} D + D_h + u + o(1)$, $H_{i,\mathrm{new}} \le 3N_{\mathrm{rep}} M + h_i + u + o(1)$, and $H_{j,\mathrm{new}} \le 3N_{\mathrm{rep}} M + h_j + c_j + o(1) = 3N_{\mathrm{rep}} M + h_i + u + o(1)$ for every $j \ne i$. Hence $D_{\mathrm{new}}/M_{\mathrm{new}} > r$ for large finite $N_{\mathrm{rep}}$ whenever $(D_h + u)/(h_i + u) > r$.
+
+Define $Z_{\mathrm{aux}}$ from a weight tuple $(w_0, w_1, \dots, w_L)$ by assigning unnormalized mass $2w_0$ to $(0,0)$ and mass $w_\ell$ to each of $\pm(x(\ell), y(\ell))$ for $1 \le \ell \le L$, where $x(\ell) = 2\lfloor (\ell+1)/3\rfloor$ and $y(\ell) = x(\ell) - \ell$. Outward rational interval arithmetic (\nolinkurl{verifiers/verify_lower_bounds_and_rigidity.py}) on
+\begin{align*}
+  w_{\mathrm{aux}}^{(x)} &= (115, 160, 56, 109, 56, 1, 3, 1), \\
+  w_{\mathrm{aux}}^{(y)} &= (2528638, 0, 4797847, 0, 1881928, 0, 711765, 0, 71849, 0, 7774, 0, 199)
+\end{align*}
+certifies~\eqref{eq:helper-cond} along with $(D_h + u)/(h_x + u) > 1.744288358$ ($i = x$) and $(D_h + u)/(h_y + u) > 1.707036313 \ge r$ ($i = y$).
+\end{proof}
+
+\begin{theorem}[All-$k$ product $\chi^2$ curvature rigidity]\label{thm:curvature}
+Let $p^{(0)}, p^{(1)}$ be the difference-injective $73$-atom and $75$-atom distributions on $\Omega_0, \Omega_1 \subset \Z^2$ in \textup{\texttt{witness\_\allowbreak z\_\allowbreak 73x75.json}}, and let $w^* \in \Q_{>0}^4$ be the exact $77$-decimal rational dual vector in \textup{\texttt{verify\_\allowbreak lower\_\allowbreak bounds\_\allowbreak and\_\allowbreak rigidity.py}} ($\sum_\pi w_\pi^* \approx 1.674894211307116230\dots$). For every $k \ge 1$, every product $P = \bigotimes_{r=1}^k p^{(b_r)}$ ($b_r \in \{0,1\}$) on $\Omega = \prod_{r=1}^k \Omega_{b_r}$ (on which $d$ acts coordinatewise and is therefore injective), and every probability distribution $Q$ supported on $\Omega$ satisfying $|Q(z)/P(z) - 1| \le 1/1024$ for all $z \in \Omega$,
+\begin{equation}\label{eq:curvature-bound}
+  R_{w^*}(Q) \;\le\; k \cdot 10^{-48} - \frac{1}{1024}\,\chi^2(Q \,\Vert\, P), \qquad \chi^2(Q \,\Vert\, P) := \sum_{z \in \Omega} \frac{(Q(z) - P(z))^2}{P(z)},
+\end{equation}
+and consequently $D(Q)/M(Q) \le \sum_\pi w_\pi^* + 2 \cdot 10^{-48}$.
+\end{theorem}
+
+\begin{remark}
+Theorem~\ref{thm:curvature} restricts perturbations $Q$ to the fixed finite support $\Omega = \supp(P)$, whereas the strict improvements in Theorem~\ref{thm:nonattainment} adjoin fresh difference atoms outside $\supp(P)$.
+\end{remark}
+
+\begin{proof}[Proof of Theorem~\ref{thm:curvature}]
+On each single factor $p = p^{(b)}$ of size $n \in \{73, 75\}$ with integer atom weights $\{m_z\}_{z \in \Omega_b}$ ($p(z) = m_z / \sum_{z'} m_{z'}$) and projection incidence matrices $\Pi_\pi \in \{0,1\}^{|\pi(\Omega_b)| \times n}$, outward $2^{-180}$ rational intervals certify $|\sum_\pi w_\pi^* \ln q_\pi(\pi(z)) - \ln p(z)| < 10^{-48}$ at every atom and $H_\pi(p) > 1$ nat for every $\pi$. Because $d$ is injective on $\Omega_b$, $D(p) = H(p)$, and for mean-zero $f \in L^2(p)$ ($f(z) = v(z)/p(z)$), the negative Hessian of $R_{w^*}$ at $p$ is $\|f\|_{L^2(p)}^2 - \sum_\pi w_\pi^* \|\E_p[f \mid \pi]\|_{L^2(p)}^2$. Scaling $(1 - \delta)\operatorname{diag}(p)^{-1} - \sum_\pi w_\pi^* \Pi_\pi^\top \operatorname{diag}(q_\pi)^{-1} \Pi_\pi + (\sum_\pi w_\pi^* + \delta)\mathbf{1}\mathbf{1}^\top$ ($\delta = 1/256$) symmetrically by $\operatorname{diag}(\lfloor\sqrt{m_z}\rfloor)$, flooring entries at scale $10^{12}$, and subtracting $n I_n$ to dominate all floor errors in Frobenius/operator norm produces a symmetric integer matrix whose $73/73$ (resp.\ $75/75$) leading principal minors are strictly positive by exact fraction-free Bareiss elimination (\nolinkurl{verifiers/verify_lower_bounds_and_rigidity.py}). Thus $\sum_\pi w_\pi^* \|\E_p[f \mid \pi]\|_{L^2(p)}^2 \le (1 - \tfrac{1}{256})\|f\|_{L^2(p)}^2$.
+
+On $P = \bigotimes_{r=1}^k p^{(b_r)}$, decompose any mean-zero $F \in L^2(P)$ into orthogonal ANOVA components $F = \sum_{\emptyset \ne S \subseteq [k]} F_S$. Because each $\pi$ acts coordinatewise, $\E_P[F_S \mid \pi]$ remains orthogonal across $S \subseteq [k]$. Choosing one coordinate $r_* \in S$ and contracting the non-$r_*$ conditional expectations by $1$ in $L^2$ yields $\sum_\pi w_\pi^* \|\E_P[F_S \mid \pi]\|_{L^2(P)}^2 \le (1 - \tfrac{1}{256})\|F_S\|_{L^2(P)}^2$ for each $S \ne \emptyset$, preserving spectral gap $\delta = 1/256$ for all $k \ge 1$.
+
+Along $P_t = (1-t)P + tQ$ ($t \in [0,1]$) with $\|dQ/dP - 1\|_\infty \le \eta := 1/1024$, we have $P_t(z)/P(z) \in [1-\eta, 1+\eta]$, so
+\[
+  -\frac{d^2}{dt^2} R_{w^*}(P_t) \;\ge\; \Bigl(\frac{1}{1 + 1/1024} - \frac{1 - 1/256}{1 - 1/1024}\Bigr)\chi^2(Q \,\Vert\, P) \;>\; \frac{1}{512}\chi^2(Q \,\Vert\, P).
+\]
+Taylor integration with $\int_0^1 (1-t)\,dt = 1/2$ and $|R_{w^*}(P) + \nabla R_{w^*}(P)\cdot(Q-P)| \le k \cdot 10^{-48}$ gives~\eqref{eq:curvature-bound}. Finally, $Q_\pi(u) \in [(1-\eta)P_\pi(u), (1+\eta)P_\pi(u)]$ implies $-\ln Q_\pi(u) \ge -\ln P_\pi(u) - \ln(1+\eta)$ and hence $H_\pi(Q) \ge (1-\eta)H_\pi(P) - \ln(1+\eta) > (1 - \tfrac{1}{1024})k - \ln(1 + \tfrac{1}{1024}) > k/2$, so dividing $D(Q) \le (\sum_\pi w_\pi^*) M(Q) + k \cdot 10^{-48}$ by $M(Q) > k/2$ gives $D(Q)/M(Q) \le \sum_\pi w_\pi^* + 2\cdot 10^{-48}$.
+\end{proof}
+
+\section{Shared-Difference Triple Multiplicity, Bohr-Hash Dissociation, and Rectangles}
+\label{sec:combinatorial}
+
+\noindent\textbf{Ambient-space bridge.} Throughout this section we pass to finite combinatorial graphs $E \subset \Z \times \Z$ in the $(x, s)$ presentation~\eqref{eq:xs-bridge}, assuming $E$ is nonempty and $d(x,s) = 2x - s$ is injective on $E$. Write $\mathcal{X} = \{x : (x,s)\in E\}$, $\mathcal{S} = \{s : (x,s)\in E\}$, $\mathcal{Y} = \{s - x : (x,s)\in E\}$, $\mathcal{T} = \{2s - x : (x,s)\in E\}$, $\mathcal{D} = \{2x - s : (x,s)\in E\}$, and
+\[
+  L \;:=\; |E| = |\mathcal{D}|, \qquad
+  N \;:=\; \max\bigl(|\mathcal{X}|, |\mathcal{S}|, |\mathcal{Y}|, |\mathcal{T}|\bigr), \qquad
+  F \;:=\; \frac{N^{7/4}}{L} \ge 1, \qquad
+  K \;:=\; 4096\,F^2.
+\]
+Ordered two-edge paths sharing $s$ (Family~1: $(a,s),(b,s) \in E$) carry label $u = 2b - a = t(a,s) - 2y(b,s)$; paths sharing $x$ (Family~2: $(x,s),(x,c) \in E$) carry label $v = 2c - s = t(x,c) - y(x,s)$. Let $P_1(u), P_2(v)$ count internal paths in $E$ of labels $u,v$, and let $r_1(u) = |\{(a,b)\in\mathcal{X}^2 : 2b-a=u\}|$, $q_1(u) = |\{(t,y)\in\mathcal{T}\times\mathcal{Y} : t-2y=u\}|$, $r_2(v) = |\{(s,c)\in\mathcal{S}^2 : 2c-s=v\}|$, and $q_2(v) = |\{(t,y)\in\mathcal{T}\times\mathcal{Y} : t-y=v\}|$ count marginal representations. Define the retained label sets (with $U_{\mathrm{ret}}$ denoted \texttt{W} in \texttt{KatzTaoFourSlope.lean})
+\begin{align*}
+  U_{\mathrm{ret}} &\;:=\; \bigl\{u \in \Z : \sqrt{N}/K \le r_1(u), q_1(u) \le K\sqrt{N} \ \text{and}\ P_1(u) \ge N/K^2\bigr\}, \\
+  Z_{\mathrm{ret}} &\;:=\; \bigl\{v \in \Z : \sqrt{N}/K \le r_2(v), q_2(v) \le K\sqrt{N} \ \text{and}\ P_2(v) \ge N/K^2\bigr\},
+\end{align*}
+and representation functions $R_1(z) := |\{(u,u')\in U_{\mathrm{ret}}^2 : 2u+u'=z\}|$, $R_2(z) := |\{(u,v)\in U_{\mathrm{ret}}\times Z_{\mathrm{ret}} : u+v=z\}|$, and $R_3(z) := |\{(v,v')\in Z_{\mathrm{ret}}^2 : v+2v'=z\}|$.
+
+\begin{theorem}[Shared-difference triple multiplicity, Lean-verified]\label{thm:kt4}
+For every finite nonempty $E \subset \Z^2$ on which $d(x,s) = 2x - s$ is injective:
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=*]
+  \item \textbf{Retained-set cardinalities (\textup{\texttt{kt4\_claim1}}).} Both retained label sets $U_{\mathrm{ret}}$ and $Z_{\mathrm{ret}}$ satisfy
+  \[
+    \frac{L^2}{2N^2} \;\le\; |U_{\mathrm{ret}}|,\ |Z_{\mathrm{ret}}| \;\le\; K N^{3/2}.
+  \]
+  \item \textbf{Simultaneous three-row saturation on shared edges (\textup{\texttt{kt4\_claim2}}).} There exists $\mathcal{D}_{\mathrm{good}} \subseteq \mathcal{D}$ with $|\mathcal{D}_{\mathrm{good}}| \ge L/2$ such that for every $d \in \mathcal{D}_{\mathrm{good}}$, each of the three shift sets
+  \[
+    \bigl\{t \in \mathcal{T} : R_1(2d+t) \ge \tfrac{L}{32 N K^2}\bigr\}, \quad
+    \bigl\{t \in \mathcal{T} : R_2(d+t) \ge \tfrac{L}{32 N K^2}\bigr\}, \quad
+    \bigl\{t \in \mathcal{T} : R_3(d+2t) \ge \tfrac{L}{32 N K^2}\bigr\}
+  \]
+  has cardinality at least $N / (2K^2)$.
+  \item \textbf{High-multiplicity supports and energy (\textup{\texttt{kt4\_claim3}}, \textup{\texttt{kt4\_claim3\_nat}}).} For each $i \in \{1,2,3\}$, $M_i := |\{z \in \Z : R_i(z) \ge L/(32 N K^2)\}| \ge L/(4K^2)$ and $\sum_{z \in \Z} R_i(z)^2 \ge L^3 / (512 N^2 K^4)$, equivalently $L^{11} \le 512 \cdot 4096^4 N^{16} \sum_{z \in \Z} R_i(z)^2$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}[Proof overview \textup{(\texttt{KatzTaoFourSlope.lean})}]
+Degree Cauchy--Schwarz gives $\sum_u P_1(u) \ge L^2/N$, difference injectivity gives $P_1(u) \le \min(N, r_1(u)q_1(u))$, and $\sum_u r_1(u), \sum_u q_1(u) \le N^2$. Each of the five excluded tails ($r_1 > K\sqrt{N}$, $q_1 > K\sqrt{N}$, $r_1 < \sqrt{N}/K$, $q_1 < \sqrt{N}/K$, and $P_1 < N/K^2$ inside the marginal window) loses at most $N^{5/2}/K = L^2/(4096 N)$ paths, leaving $\sum_{u \in U_{\mathrm{ret}}} P_1(u) \ge (1 - \tfrac{5}{4096})L^2/N \ge L^2/(2N)$. Combining this bound with $P_1(u) \le N$ and $r_1(u) \ge \sqrt{N}/K$ on $U_{\mathrm{ret}}$ yields~(i).
+
+Call $y \in \mathcal{Y}$ \emph{poor} for $U_{\mathrm{ret}}$ (resp.\ $Z_{\mathrm{ret}}$) if fewer than $N/K^2$ shifts $t \in \mathcal{T}$ satisfy $t - 2y \in U_{\mathrm{ret}}$ (resp.\ $t - y \in Z_{\mathrm{ret}}$). Retained paths with poor ordinate occupy at most $N^2/K^2$ pairs $(y,t)$ of multiplicity $\le K\sqrt{N}$, adding $\le N^{5/2}/K$ lost paths; degree Cauchy--Schwarz caps edges with poor ordinate at $\sqrt{6/4096}\,L \le \tfrac{3}{64}L$ per family. Deleting poor-ordinate edges, edges of reduced shared-$s$ or shared-$x$ degree $< L/(8N)$ ($\le L/8$ each), and edges designated in $> L/(16N)$ lost paths ($\le \tfrac{80}{4096}L$ each) removes at most $(2\cdot\tfrac{3}{64} + \tfrac{2}{8} + \tfrac{160}{4096})L = \tfrac{784}{2048}L = \tfrac{49}{128}L < L/2$ edges. Every surviving edge $e = (x_0, s_0)$ ($d = 2x_0 - s_0$) retains $\ge L/(16N)$ Family-1 partners $(a, s_0)$ with non-poor $y = s_0 - a$ and $u = 2x_0 - a = d + y \in U_{\mathrm{ret}}$, and $\ge L/(16N)$ Family-2 partners $(x_0, c)$ with non-poor $y' = c - x_0$ and $v = 2c - s_0 = d + 2y' \in Z_{\mathrm{ret}}$. Combining $u = d+y$ with $u' = t-2y \in U_{\mathrm{ret}}$ gives $2u+u' = 2d+t$; combining $u = d+y$ with $v' = t-y \in Z_{\mathrm{ret}}$ gives $u+v' = d+t$; combining $v = d+2y'$ with $v' = t-y' \in Z_{\mathrm{ret}}$ gives $v+2v' = d+2t$. Bipartite shift averaging over $(y,t)$ proves~(ii). Finally, each integer $z$ is hit by $a_i d + b_i t$ ($d \in \mathcal{D}_{\mathrm{good}}, t \in \mathcal{T}$) with multiplicity $c_i(z) \le |\mathcal{T}| \le N$, so $\sum_z c_i(z) \le |\mathcal{D}_{\mathrm{good}}|N$ and $\sum_z c_i(z)^2 \le |\mathcal{D}_{\mathrm{good}}|N^2$; double-counting the high-multiplicity pairs gives $M_i \ge \frac{(L/2)(N/(2K^2))}{N} = \frac{L}{4K^2}$ and, by Cauchy--Schwarz on $\sum_{d \in \mathcal{D}_{\mathrm{good}}, t} R_i(a_i d + b_i t) = \sum_z c_i(z) R_i(z) \ge |\mathcal{D}_{\mathrm{good}}| \frac{L}{64 K^2}$ (in fact $\ge |\mathcal{D}_{\mathrm{good}}| \frac{L}{16 K^2}$ before thresholding), $\sum_z R_i(z)^2 \ge \frac{|\mathcal{D}_{\mathrm{good}}| L^2}{256 N^2 K^4} \ge \frac{L^3}{512 N^2 K^4}$.
+\end{proof}
+
+\begin{theorem}[Two-copy Bohr-hash dissociation]\label{thm:bohr}
+Let $E_0 \subset \Z^2$ be a finite difference-injective seed with $N_0 > 1$ and $L_0 = N_0^{7/4 - \gamma}$ ($0 \le \gamma < 0.15$). For base-separated powers $(n, \ell) = (N_0^k, L_0^k)$ and modulus $M_{\mathrm{hash}} = \lfloor n^{9/4+\gamma}\rfloor$, form two copies via $h_j(a) := \lfloor M_{\mathrm{hash}}\{\theta_j a\}\rfloor$ ($\theta_1, \theta_2 \in [0,1)$ independent uniform), translate Copy~$2$ by $(x,s) \mapsto (x + 100 M_{\mathrm{hash}},\, s + 300 M_{\mathrm{hash}})$, and prune within-copy difference collisions. For $k$ sufficiently large, with probability at least $1/2$ the resulting difference-injective graph $E \subset \Z^2$ satisfies $n/2 \le N \le 18n$, $\ell \le L \le 2\ell$, retains shared designated edges, and achieves
+\begin{equation}\label{eq:bohr-mi}
+  \min(M_1, M_2, M_3) \;\asymp\; N^{9/4 + \gamma}.
+\end{equation}
+Consequently, for any constants $C > 0$, $\eta > 0$, and window $F \le N^\kappa$:
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=*]
+  \item \textbf{Circularity at $\kappa = 1/100$.} Any finite $E_0 \subset \Z^2$ with $L_0 > N_0^{1.74}$ ($\gamma < 0.01$) refutes $\min_i M_i \le C K^q N^{7/4-\eta}$ in $F \le N^{1/100}$ for every $0 \le q \le 25.5$ (including $q = 2$).
+  \item \textbf{Unconditional refutation for $\kappa > 0.07511$.} Applying the construction to a typical slice of Theorem~\ref{thm:z-lower} ($\gamma < 0.075106 < 0.15$) unconditionally refutes $\min_i M_i \le C K^2 N^{7/4-\eta}$ in $F \le N^\kappa$ for every $\kappa > 0.07511$. Separately, a deterministic two-block base-$64$ digit construction (verified at $b = 4$ and $b = 400$ in \textup{\texttt{verify\_\allowbreak combinatorial\_\allowbreak reductions.py}}) achieves $F \asymp N^{0.15+o(1)}$ and $M_1 = M_2 = M_3 = N^{3.3936468\dots+o(1)}$ by decoupling retained digit multiplicities across two coordinate blocks.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For Copy~$j$ before translation, $h_j(x), h_j(s) \in [0, M_{\mathrm{hash}})$ satisfy $h_j(s) - h_j(x) = \lfloor M_{\mathrm{hash}}\{\theta_j(s-x)\}\rfloor + \delta_y' - M_{\mathrm{hash}}\varepsilon_y$ with floor carry $\delta_y' \in \{0,1\}$ and wraparound $\varepsilon_y \in \{0,1\}$ ($4$ offsets, $y' \in (-M_{\mathrm{hash}}, M_{\mathrm{hash}})$), while $2h_j(s) - h_j(x) = \lfloor M_{\mathrm{hash}}\{\theta_j(2s-x)\}\rfloor + M_{\mathrm{hash}}\varepsilon_t - \delta_t'$ (and analogously for $2h_j(x) - h_j(s)$) with $\varepsilon_t, \delta_t' \in \{-1,0,1\}$ ($9$ offsets, $t', d' \in (-M_{\mathrm{hash}}, 2M_{\mathrm{hash}})$). Thus $|\mathcal{X}'|, |\mathcal{S}'| \le n$, $|\mathcal{Y}'| \le 4n$, and $|\mathcal{T}'| \le 9n$ per copy, and Copy~$2$'s shift $(+100M_{\mathrm{hash}}, +300M_{\mathrm{hash}})$ translates $(x',s',y',t',d')$ by $(+100, +300, +200, +500, -100)M_{\mathrm{hash}}$, keeping all within-copy windows disjoint ($N \le 18n$). Distinct old differences collide with probability $O(1/M_{\mathrm{hash}})$, so expected discards are $O(\ell^2/M_{\mathrm{hash}}) = o(\ell)$. Marking $\lfloor \ell/2\rfloor$ edges of shared degrees $\ge \ell/(4n)$ yields $H_{\mathrm{path}} = \lfloor\ell/2\rfloor\lfloor\ell/(4n)\rfloor \sim \ell^2/(8n)$ marked paths per copy, of which the five global tails of Theorem~\ref{thm:kt4} lose $\le 5L^2/(4096N) < 0.09 H_{\mathrm{path}}$. Pairing Copy-$1$ labels with Copy-$2$ labels gives pre-loss count $A_z$ with $\E[\sum_z A_z^2] \ll H_{\mathrm{path}}^4 / M_{\mathrm{hash}} + n^2 H_{\mathrm{path}}^2 \ll H_{\mathrm{path}}^4 / M_{\mathrm{hash}}$ (since $H_{\mathrm{path}}^2/(n^2 M_{\mathrm{hash}}) \asymp n^{3/4 - 5\gamma} \to \infty$ for $\gamma < 0.15$). After pruning, surviving arguments satisfy $A_z \le N^2 R_i(z)$ (from $P_1, P_2 \le N$) and occupy at most $10 M_{\mathrm{hash}}$ integers per row, so sub-threshold arguments carry mass at most $10 M_{\mathrm{hash}} N^2 \cdot \frac{L^5}{32\cdot 4096^2 N^8} < 0.01 H_{\mathrm{path}}^2$ (using $M_{\mathrm{hash}}\ell \le n^4$). Markov's inequality and Cauchy--Schwarz give $M_i \asymp M_{\mathrm{hash}} \asymp N^{9/4+\gamma}$ simultaneously across $i \in \{1,2,3\}$ with probability $\ge 1/2$, proving~\eqref{eq:bohr-mi} and~(i)--(ii) via $\frac{9}{4} + \gamma - (\frac{7}{4} + 2q\gamma) = \frac{1}{2} - (2q-1)\gamma$.
+\end{proof}
+
+\begin{theorem}[Four-edge rectangle overlap and $2 \times 2$ common-$C$ squares]\label{thm:rectangles}
+Let $E \subset \Z^2$ be finite and nonempty with $d(x,s) = 2x - s$ injective.
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=*]
+  \item \textbf{Reversible rectangle code.} Every ordered quadruple of edges $e=(b,s), f=(a,s), g=(b,c), h=(a,c) \in E^4$ (degenerate repeats allowed) satisfies
+  \begin{equation}\label{eq:rect-code}
+    t_h - y_f - 2y_g \;=\; (2c - a) - (s - a) - 2(c - b) \;=\; 2b - s \;=\; d_e,
+  \end{equation}
+  so $(e,f,g,h) \mapsto (t_h, y_f, y_g)$ is injective on rectangles in $E^4$, and the rectangle count $N_{\mathrm{rect}}(E)$ obeys $L^4 / N^4 \le N_{\mathrm{rect}}(E) \le |\mathcal{T}|\,|\mathcal{Y}|^2 \le N^3$.
+  \item \textbf{All-$F$ three-row rectangle-completion overlap.} Let $A_1(d,k), A_2(d,k)$ count rectangles in $E^4$ with $d_e = d$ and $y_f = k$ (resp.\ $y_g = k$), let $C_1(k,t), C_2(k,t)$ count rectangles with $y_e = k$ and $t_f = t$ (resp.\ $t_g = t$), and for $(j_1,r_1)=(1,1)$, $(j_2,r_2)=(1,2)$, $(j_3,r_3)=(2,2)$ set $B_i(d,t) := \sum_{k \in \mathcal{Y}} \sqrt{A_{j_i}(d,k) C_{r_i}(k,t)}$. Then
+  \begin{equation}\label{eq:rho-bounds}
+    \Phi(E) \;:=\; \sum_{d \in \mathcal{D}} \Bigl(\prod_{i=1}^3 \sum_{t \in \mathcal{T}} \sqrt{B_i(d,t)}\Bigr)^{1/3}, \qquad
+    \rho(E) \;:=\; \frac{\Phi(E)}{\sqrt{L}\,N^{21/8}} \;\in\; \bigl[F^{-11/2},\; 1\bigr],
+  \end{equation}
+  and $\rho(E^{\otimes m}) = \rho(E)^m$ under base-separated Cartesian powers. Any power saving $\rho(E) \le C_0 N^{-\sigma}$ ($\sigma > 0$) implies $C_{3c} \le 7/4 - 2\sigma/11$.
+  \item \textbf{$2 \times 2$ common-$C$ bipartite completion squares.} Keeping $N$ fixed, delete ordinates $s$ of degree $> 4N^{5/2}/L$ (retaining $L' \ge L/2$ edges; write $L' = N^{7/4-\gamma}$) and pairs $(a,b)$ with $> 2N^4/(L')^2$ shared ordinates (retaining $R_{\mathrm{good}} \ge (L')^4/(4N^4)$ rectangles coded by $(A,B,C) = (y_f, y_g, t_h)$). Then the number of ordered $2 \times 2$ squares $\{(A_i, B_j, C)\}_{i,j \in \{1,2\}}$ sharing a common $C = t_h$ (repeats $A_1=A_2$ or $B_1=B_2$ allowed, nontrivial for $\gamma < 1/16$) satisfies
+  \begin{equation}\label{eq:common-c-squares}
+    \sum_{C \in \mathcal{T}} \#K_{2,2}(C) \;\ge\; \frac{R_{\mathrm{good}}^4}{N^7} \;\ge\; \frac{(L')^{16}}{256\,N^{23}} \;=\; \frac{N^{5 - 16\gamma}}{256},
+  \end{equation}
+  each edge belongs to at most $8 N^{5/4 + 3\gamma}$ retained rectangles in any corner role, and the four corner differences satisfy $d_{11} + d_{22} = d_{12} + d_{21}$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Part~(i) follows from~\eqref{eq:rect-code}, difference injectivity on $e=(b,s)$, $a = s - y_f$, $c = b + y_g$, and Cauchy--Schwarz on shared-$s$ neighbor counts $r_{ab}$ ($\sum_{a,b} r_{ab} \ge L^2/N$).
+
+For~(ii), fixing $k \in \mathcal{Y}$ leaves $(t_h, y_g)$ or $(t_h, y_f)$ to determine the rectangle, giving $\sum_d A_j(d,k) \le N^2$. Symmetrically, $t_f - 2y_e - y_h = d_g$ and $t_g - y_e - 2y_h = d_f$ leave only $y_h \in \mathcal{Y}$ free once $(y_e, t_f)$ or $(y_e, t_g)$ is fixed, so $C_j(k,t) \le N$ and $\sum_t C_j(k,t) \le N^2$. Thus $\sum_{d,t,k} A_{j_i}(d,k)C_{r_i}(k,t) \le N^5$. Because nonzero pairs $(d,k)$ inject into two-edge paths and $\sum_u P_j(u) \le \sum_u \sqrt{N r_j(u) q_j(u)} \le N^{5/2}$, at most $N^{7/2}$ triples $(d,k,t)$ are nonzero; Cauchy--Schwarz over $(d,k,t)$ gives $\sum_{d,t} B_i(d,t) \le N^{17/4}$, and H\"older over $i \in \{1,2,3\}$ plus Cauchy--Schwarz over $|\mathcal{D}\times\mathcal{T}| \le L N$ gives $\Phi(E) \le \sqrt{L N}\,N^{17/8} = \sqrt{L}\,N^{21/8}$, so $\rho(E) \le 1$.
+
+For the lower bound in~(ii), unmark retained paths with $< \sqrt{N}/K$ rectangle completions ($\le N^{5/2}/K$ lost) and then unmark $(y_e, t_{p_j})$ groups with $n_j(k,t) < \sqrt{N}/K$ surviving paths ($\le N^{5/2}/K$ lost; total loss $\le 7N^{5/2}/K$ per family), so nonempty groups satisfy $\sqrt{N}/K \le n_j(k,t) \le K\sqrt{N}$ and $C_j(k,t) \ge n_j(k,t)\sqrt{N}/K$. Calling $k$ poor if $\sum_t n_j(k,t) < 2N^{3/2}/K$ ($\le 9N^{5/2}/K$ paths, $\le \tfrac{3}{64}L$ edges per family) and deleting poor-ordinate, degree-$< L/(8N)$, and loss-$> L/(16N)$ edges removes at most $(\tfrac{6}{64} + \tfrac{1}{4} + \tfrac{224}{4096})L = \tfrac{816}{2048}L < L/2$ edges. Each of the $\ge L/2$ surviving edges $d$ has $m = m_{d,j_i} \ge L/(16N)$ partners $k$ with $A_{j_i}(d,k) \ge \sqrt{N}/K$ supplying $\sum_{t,k} n_{r_i}(k,t) \ge 2m N^{3/2}/K$; dropping $t$'s receiving $< m/(2K^2)$ such $k$'s loses $\le \tfrac12 m N^{3/2}/K$ paths, leaving $\sum_{t,k} C_{r_i}(k,t) \ge m N^2/K^2$. Applying Cauchy--Schwarz over $\le m$ ordinates $k$ per $t$, together with $A_{j_i}(d,k) \ge \sqrt{N}/K$ and $C_{r_i}(k,t)^{1/4} \ge C_{r_i}(k,t)/N^{3/4}$ (from $C_{r_i} \le N$), gives
+\[
+  \sum_{t \in \mathcal{T}} \sqrt{B_i(d,t)} \;\ge\; m^{-1/2}\sum_{t,k} \bigl(A_{j_i}(d,k)C_{r_i}(k,t)\bigr)^{1/4} \;\ge\; \frac{\sqrt{m}\,N^{11/8}}{K^{9/4}} \;\ge\; \frac{N^{7/4}}{4\sqrt{F}\,K^{9/4}}.
+\]
+Summing over $\ge L/2 = N^{7/4}/(2F)$ common differences $d$ gives $\Phi(E) \ge \frac{N^{7/2}}{8 F^{3/2} K^{9/4}} = 2^{-30} N^{7/2}/F^6$, i.e., $\rho(E) \ge 2^{-30} F^{-11/2}$. Because unfiltered rectangle counts multiply on base-separated powers $E^{\otimes m}$, $\rho(E)^m = \rho(E^{\otimes m}) \ge 2^{-30} F^{-11m/2}$, and letting $m \to \infty$ gives $\rho(E) \ge F^{-11/2}$.
+
+For~(iii), at most $L^2/(4N^{5/2})$ ordinates have degree $> 4N^{5/2}/L$, and $L_{\mathrm{bad}} \le N^{5/4}\sqrt{|\mathcal{S}_{\mathrm{bad}}|} \le L/2$ leaves $L' \ge L/2$ edges. Pairs with $r_{ab} > 2N^4/(L')^2$ contribute at most $\sum r_{ab}^2 / (2N^4/(L')^2) \le N^3 (L')^2/(2N^4) = (L')^2/(2N)$ paths, leaving $\ge (L')^2/(2N)$ good paths and $R_{\mathrm{good}} \ge (L')^4/(4N^4)$ good rectangles. Since a bipartite graph on $N \times N$ with $m_C$ edges has $\ge m_C^4/N^4$ ordered $K_{2,2}$'s, H\"older over $|\mathcal{T}| \le N$ gives $\sum_C m_C^4/N^4 \ge R_{\mathrm{good}}^4/N^7$, proving~\eqref{eq:common-c-squares}. Fixing one edge allows $\le 4N^{5/2}/L'$ partner abscissas and $\le 2N^4/(L')^2$ shared ordinates ($\le 8N^{5/4+3\gamma}$ retained rectangles), and $d_{ij} = C - A_i - 2B_j$ gives $d_{11} + d_{22} = d_{12} + d_{21}$.
+\end{proof}
+
+\section{Subgroup Separation and Reversible Self-Glue Cycle Rigidity}
+\label{sec:selfglue}
+
+We return to the $(X,Y)$ entropic presentation~\eqref{eq:five-forms} on an arbitrary discrete abelian group $G$. First, we prove that uniform laws on cosets of finite nontrivial subgroups $\Gamma \le G \times G$ (including all affine-linear subspace sources over finite fields) cannot exceed $3/2$, and drop to $4/3$ when $G[2] = \{0\}$.
+
+\begin{proposition}[Sharp subgroup and linear-source bounds]\label{prop:subgroup}
+Let $Z = (X, Y)$ be uniform on a coset of a finite subgroup $\Gamma \le G \times G$ of an abelian group $G$ with $|\Gamma| > 1$ (so $M(Z) > 0$).
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=*]
+  \item \textbf{All abelian groups.} $2D(Z) + Q_{\mathrm{dec}}(Z) \le H_x(Z) + H_y(Z) + H_s(Z) \le 3M(Z)$, so $D(Z)/M(Z) \le 3/2$. This is sharp: on $G_e = (\Z/2\Z)^e \times (\Z/2^e\Z)^2$, independent uniform $U \in (\Z/2\Z)^e$ and $V, V' \in \Z/2^e\Z$ with $X = (0, V, -V')$ and $Y = (U, 0, V')$ achieve $D/M = (3e - 1)/(2e) \to 3/2$.
+  \item \textbf{$2$-torsion-free groups.} If $G[2] = \{0\}$, then $3D(Z) + Q_{\mathrm{dec}}(Z) \le H_x(Z) + H_y(Z) + H_s(Z) + H_t(Z) \le 4M(Z)$, so $D(Z)/M(Z) \le 4/3$. This is sharp on $(\mathbb{F}_5)^4$: independent uniform $v_1,v_2,v_3,v_4 \in \mathbb{F}_5$ with $X = (0, v_2, -v_3, -2v_4)$ and $Y = (v_1, 0, v_3, v_4)$ achieve $H_x=H_y=H_s=H_t=3\ln 5$ and $D=4\ln 5$.
+\end{enumerate}
+\end{proposition}
+
+\begin{proof}
+By translation invariance, assume $Z$ is uniform on $\Gamma \le G^2$. For any homomorphism $\psi : \Gamma \to G$, $H(\psi(Z)) = \ln|\Gamma| - \ln|\ker\psi|$. Put $K_\pi := \ker(\pi|_\Gamma)$ for $\pi \in \{x,y,s,t\}$ and $K_d := \ker(d|_\Gamma) = \{(z,z) \in \Gamma\}$. Elements of $K_x, K_y, K_s, K_t$ have the unique forms $(0,b)$, $(a,0)$, $(u,-u)$, and $(-2w, w)$ respectively.
+
+For~(i), $2D + Q_{\mathrm{dec}} \le H_x + H_y + H_s$ rearranges to $|K_x|\,|K_y|\,|K_s| \le |\Gamma|\,|K_d|$. Define the homomorphism $\tilde{\alpha} : K_x \times K_y \times K_s \to \Gamma$ by $\tilde{\alpha}((0,b),(a,0),(u,-u)) := (a,0) + (0,b) - (u,-u) = (a-u, b+u) \in \Gamma$. On $\ker\tilde{\alpha}$ we have $a = u$ and $b = -u$, so $(u,u) = (a,0) - (0,b) \in K_d$, injecting $\ker\tilde{\alpha}$ into $K_d$ and giving $|K_x|\,|K_y|\,|K_s| \le |\Gamma|\,|K_d|$.
+
+For~(ii), $3D + Q_{\mathrm{dec}} \le H_x + H_y + H_s + H_t$ rearranges to $|K_x|\,|K_y|\,|K_s|\,|K_t| \le |\Gamma|\,|K_d|^2$. Define $\gamma : K_x \times K_y \times K_s \times K_t \to \Gamma$ by $\gamma(k_x,k_y,k_s,k_t) := k_x + k_y + k_s + k_t = (a+u-2w, b-u+w) \in \Gamma$. On $\ker\gamma$, $a = 2w - u$ and $b = u - w$ are uniquely determined by $(u,w)$. Next define $\phi : \ker\gamma \to K_d$ by $\phi(k_x,k_y,k_s,k_t) := -3k_x + 3k_y + k_t = (-3u+4w, -3u+4w) \in K_d$. On $\ker\phi$, $-3u + 4w = 0$; setting $t_0 := u - w \in G$, the identity $3t_0 - w = 3u - 4w = 0$ gives $w = 3t_0$ and $u = w + t_0 = 4t_0$ (requiring no division by $3$). Hence $k_x = (0, t_0) \in \Gamma$ and $k_y = (2t_0, 0) \in \Gamma$, so $\beta(k_x,k_y,k_s,k_t) := k_y + 2k_x = (2t_0, 2t_0) \in K_d$. If $(2t_0, 2t_0) = (0,0)$, then $G[2] = \{0\}$ forces $t_0 = 0$ and thus $u = w = a = b = 0$. Hence $|\ker\phi| \le |K_d|$ and $|K_x|\,|K_y|\,|K_s|\,|K_t| \le |\Gamma|\,|\ker\gamma| \le |\Gamma|\,|K_d|^2$. The sharpness examples follow by direct cardinality count.
+\end{proof}
+
+Next, for any finitely supported law $Z = (X,Y)$ on $G^2$ ($S = X+Y$), let $(X, S_1, S_2)$ be formed by drawing $S_1, S_2$ conditionally independently from $P_{S \mid X}$ given $X$, let $(S, X_1, X_2)$ be formed by drawing $X_1, X_2$ conditionally independently from $P_{X \mid S}$ given $S$, and define the \emph{reversible self-glue informations}
+\begin{equation}\label{eq:iself-def}
+  I_{s\text{-}x\text{-}s} \;:=\; I(S_1;\, S_2), \qquad
+  I_{x\text{-}s\text{-}x} \;:=\; I(X_1;\, X_2), \qquad
+  I_{\mathrm{self}} \;:=\; \frac{1}{2}\bigl(I_{s\text{-}x\text{-}s} + I_{x\text{-}s\text{-}x}\bigr).
+\end{equation}
+
+\begin{theorem}[Reversible self-glue cycle inequality and affine-incidence boundary]\label{thm:selfglue}
+\leavevmode
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=*]
+  \item \textbf{All-group cycle inequality.} For every finitely supported random pair $Z = (X, Y)$ in any discrete abelian group $G$,
+  \begin{equation}\label{eq:cycle-ineq}
+    2\Bigl(D(Z) - \frac{3}{2}M(Z)\Bigr) + Q_{\mathrm{dec}}(Z) + \max\bigl(I_{s\text{-}x\text{-}s},\, I_{x\text{-}s\text{-}x}\bigr) \;\le\; 2\,I(X;\, S),
+  \end{equation}
+  and consequently
+  \begin{equation}\label{eq:4d-7m-iself}
+    4D(Z) + 3Q_{\mathrm{dec}}(Z) + I_{\mathrm{self}}(Z) \;\le\; 7M(Z).
+  \end{equation}
+  On the zero-glue slice $I_{\mathrm{self}}(Z) = 0$, $X$ and $S$ are independent and $2D(Z) + Q_{\mathrm{dec}}(Z) \le 2H_y(Z) + H_t(Z) \le 3M(Z)$. Moreover, if there exist $\theta_0 \in [3/2, 7/4)$ and $c_0 > 0$ such that $I_{\mathrm{self}}(Z) \ge c_0\,(D(Z) - \theta_0 M(Z))_+$ for all finitely supported difference-injective laws ($Q_{\mathrm{dec}}(Z) = 0$), then $C_{3c} \le C_{3c}^{\mathrm{all}} \le \frac{7 + c_0 \theta_0}{4 + c_0} = \frac{7}{4} - \frac{c_0(7/4 - \theta_0)}{4 + c_0} < \frac{7}{4}$.
+  \item \textbf{Asymptotic zero-glue sharpness at $\theta_0 = 3/2$ via affine-plane incidence.} For each odd prime $q$, let $k = \lceil\log_2 q\rceil$, let $e : \{0,\dots,q-1\} \to \mathbb{F}_2^k$ be binary encoding, and draw $u, v, w \in \mathbb{F}_q$ independently and uniformly. On $G_q = \mathbb{F}_2^k \oplus \mathbb{F}_q \oplus \mathbb{F}_q$, define
+  \begin{equation}\label{eq:zq-family}
+    X := (0,\, v,\, w), \qquad Y := \bigl(e(u),\, uw,\, -w\bigr).
+  \end{equation}
+  Then $Z_q = (X,Y)$ satisfies $Q_{\mathrm{dec}}(Z_q) = 0$, $H_x = H_y = H_s = H_t = 2\ln q = M(Z_q)$, $D(Z_q) = 3\ln q$ ($D/M = 3/2$ exactly), $I(X; S) = \ln q = \tfrac12 M(Z_q)$, and $I_{s\text{-}x\text{-}s} = I_{x\text{-}s\text{-}x} = I_{\mathrm{self}} = \frac{\ln q}{q}$, so $I_{\mathrm{self}}(Z_q)/M(Z_q) = \frac{1}{2q} \to 0$ as $q \to \infty$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(i), construct a four-corner cycle $(X_1, X_2, S_1, S_2)$ by drawing $X_1 \sim P_X$, drawing $S_1, S_2$ conditionally independently from $P_{S \mid X}(\cdot \mid X_1)$, and then drawing $X_2$ conditionally independently of $X_1$ from $P_{X \mid S_1, S_2}(\cdot \mid S_1, S_2)$. Because $(X_1, S_1, S_2) \stackrel{d}{=} (X_2, S_1, S_2)$, all four pairs $(X_i, S_j)$ ($i,j \in \{1,2\}$) have the original marginal law of $(X, S)$, and
+\begin{align*}
+  H(X_1, X_2, S_1, S_2)
+  &\;=\; 2H(X_1, S_1, S_2) - H(S_1, S_2) \\
+  &\;=\; 2\bigl(2H(X,S) - H(X)\bigr) - \bigl(2H(S) - I_{s\text{-}x\text{-}s}\bigr)
+  \;=\; 2H(Z) - 2I(X;S) + I_{s\text{-}x\text{-}s},
+\end{align*}
+using $H(X,S) = H(Z)$. Now put $Y_{ij} := S_j - X_i$ (each distributed as $Y$) and $T_{12} := 2S_2 - X_1$ (distributed as $T$). Just as in~\eqref{eq:rect-code},
+\[
+  T_{12} - Y_{11} - 2Y_{22} \;=\; (2S_2 - X_1) - (S_1 - X_1) - 2(S_2 - X_2) \;=\; 2X_2 - S_1 \;=\; d(X_2, S_1 - X_2).
+\]
+Hence $(Y_{11}, Y_{22}, T_{12})$ determines $d_{21} := 2X_2 - S_1$. Adjoining $(X_2, S_1)$ costs conditional entropy at most $H(X_2, S_1 \mid d_{21}) = Q_{\mathrm{dec}}(Z)$, and once $(X_2, S_1, Y_{11}, Y_{22})$ are known, $X_1 = S_1 - Y_{11}$ and $S_2 = X_2 + Y_{22}$ recover $(X_1, X_2, S_1, S_2)$. Therefore
+\begin{align*}
+  2H(Z) - 2I(X;S) + I_{s\text{-}x\text{-}s}
+  &\;=\; H(X_1, X_2, S_1, S_2) \\
+  &\;\le\; H(Y_{11}) + H(Y_{22}) + H(T_{12}) + Q_{\mathrm{dec}}(Z) \;\le\; 3M(Z) + Q_{\mathrm{dec}}(Z).
+\end{align*}
+Substituting $H(Z) = D(Z) + Q_{\mathrm{dec}}(Z)$ gives $2(D - \frac{3}{2}M) + Q_{\mathrm{dec}} + I_{s\text{-}x\text{-}s} \le 2I(X;S)$; reversing the roles of $X$ and $S$ replaces $I_{s\text{-}x\text{-}s}$ by $I_{x\text{-}s\text{-}x}$, proving~\eqref{eq:cycle-ineq}. Next, $I(X;S) = H_x + H_s - H(Z) \le 2M - D - Q_{\mathrm{dec}}$; substituting $2I(X;S) \le 4M - 2D - 2Q_{\mathrm{dec}}$ into~\eqref{eq:cycle-ineq} yields~\eqref{eq:4d-7m-iself}. If $I_{\mathrm{self}} = 0$, then $\operatorname{Var}(\E[\mathbf{1}_{S=s}\mid X]) = 0$ for every $s$, so $X$ and $S$ are independent ($I(X;S) = 0$) and the four-corner inequality above gives $2H(Z) \le 2H_y + H_t + Q_{\mathrm{dec}}$, i.e., $2D + Q_{\mathrm{dec}} \le 2H_y + H_t \le 3M$. Finally, for any difference-injective law $Z$ with $M(Z) > 0$, either $D \le \theta_0 M \le \frac{7 + c_0\theta_0}{4 + c_0}M$ (since $\theta_0 < 7/4$) or~\eqref{eq:4d-7m-iself} and $I_{\mathrm{self}} \ge c_0(D - \theta_0 M)$ give $(4 + c_0)D \le (7 + c_0\theta_0)M$; Lemma~\ref{lem:qdec-zero} extends the bound from $Q_{\mathrm{dec}} = 0$ laws to $C_{3c}^{\mathrm{all}}$.
+
+For~(ii), under~\eqref{eq:zq-family} we have $S = (e(u), v+uw, 0)$, $T = (0, v+2uw, -w)$, and $d = (-e(u), v-uw, 2w) = (e(u), v-uw, 2w)$ (since $\mathbb{F}_2^k$ has characteristic~$2$). Because $q$ is odd, $d$ recovers $u$ (via $e(u)$), $w$ (via $2w \in \mathbb{F}_q$), and $v = (v-uw)+uw$, so $Q_{\mathrm{dec}} = 0$ and $D = 3\ln q$, while each of $X, Y, S, T$ is uniform on $q^2$ elements ($M = 2\ln q$, $I(X;S) = 4\ln q - 3\ln q = \ln q$). Conditioning on $X = (0, v, w)$ and refreshing $u, u' \in \mathbb{F}_q$ independently sends $S_1 = (e(u), v+uw, 0)$ to $S_2 = (e(u'), (v+uw) + (u'-u)w, 0)$, whose transition kernel puts mass $1/q$ on the diagonal $S_2 = S_1$ and $1/q^2$ on each of the $q(q-1)$ points with $u' \ne u$. Relative to the uniform marginal $1/q^2$ on $q^2$ points, $I(S_1; S_2) = \frac{1}{q}\ln q + \frac{q-1}{q}\ln 1 = \frac{\ln q}{q}$, and symmetrically $I(X_1; X_2) = \frac{\ln q}{q}$.
+\end{proof}
+
+\section{Linear-Representability Obstructions to Polymatroid Upper Bounds at \texorpdfstring{$7/4$}{7/4}}
+\label{sec:polymatroid}
+
+A subspace polymatroid over a finite field $\Fp$ assigns to each variable $U_i$ a linear subspace $V_i \le \Fp^m$ and sets $h(S) := c \dim(\sum_{i \in S} V_i)$ ($c > 0$), which equals the normalized Shannon entropy of evaluating the dual projections on a uniform random vector in $(\Fp^m)^*$. Consequently, any linear-subspace realization with $h(\text{singletons}) \le 1$ and $h(Z) = 7/4$ automatically satisfies \emph{every} Shannon inequality, \emph{every} universally valid $n$-variable non-Shannon entropy inequality (Zhang--Yeung, Mat\'u\v{s}, Csirmaz, Dougherty--Freiling--Zeger), and \emph{every} linear-rank inequality (such as the Ingleton functional $\Ing(A,B;C,D) := I(A;B\mid C) + I(A;B\mid D) + I(C;D) - I(A;B) \ge 0$ and Kinser's inequalities). Throughout this section we fix the odd prime $p = 10007$.
+
+\begin{theorem}[Single-page $\mathbb{F}_{10007}^{12}$ realization, scale invariance, and cross-form census]\label{thm:m4-linear}
+Consider the minimal four-slope conditional-copy page $M_4^*$ on $\Q^4$ (an iterated fiber-product configuration of four formal pairs $v_1=(a_1,b_1)$, $v_2=(a_2,b_1)$, $v_3=(a_1+b_1-b_3,b_3)$, $v_4=(a_2+2b_1-2b_3,b_3)$ formed by conditionally copying $(X,Y)$ over $Y$ to obtain $(v_1,v_2)$ and then copying $(v_1,v_2)$ over $(S_1, T_2)$ to obtain $(v_3,v_4)$), together with its ground forms $\{x_v, y_v, s_v, t_v, d_v\}_{v=1}^4$.
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=*]
+  \item \textbf{Exact $12$-dimensional realization and scale invariance.} Closing the ground forms under $\Q$-linear span and difference decoding ($d_v \implies z_v := (x_v, y_v)$) produces a $106$-flat lattice $\mathcal{L}_{\Q}(M_4^*)$ in which exact halving $y_v = (t_v - x_v)/2$ holds ($\operatorname{cl}_{\Q}(x_v, t_v) = z_v$). Over $\mathbb{F}_{10007}^{12} = S_{13} \oplus T_{24} \oplus A \oplus B$ ($\dim S_{13} = \dim T_{24} = 4$, $\dim A = \dim B = 2$), set $\mathcal{Z}_{12} = S_{13} \oplus T_{24} \oplus A$ and $\mathcal{Z}_{34} = S_{13} \oplus T_{24} \oplus B$, choose $4$-dimensional subspaces $Y_{12} \le \mathcal{Z}_{12}$ and $Y_{34} \le \mathcal{Z}_{34}$ each spanning a line in $S_{13}$, a line in $T_{24}$, and two generic vectors, set $\mathcal{Z}_1 = S_{13} + Y_{12}$, $\mathcal{Z}_2 = T_{24} + Y_{12}$, $\mathcal{Z}_3 = S_{13} + Y_{34}$, $\mathcal{Z}_4 = T_{24} + Y_{34}$ ($\dim \mathcal{Z}_v = 7$), assign $d_v \mapsto \mathcal{Z}_v$, and pick generic $4$-dimensional subspaces inside $\mathcal{Z}_v$ for the remaining singletons. Setting $h(\Lambda) := \frac{1}{4}\dim U_\Lambda$ gives zero $\Q$-closure failures across all $2{,}516$ ground subsets of size $\le 4$, zero submodularity or copy conditional-independence residuals, $h(\text{singletons}) = 1$, and $h(z_v) = 7/4$. Moreover, because $2 \cdot 5004 \equiv 3 \cdot 3336 \equiv 1 \pmod{10007}$, scalar doubling and tripling preserve every subspace jointly with arbitrary side information.
+  \item \textbf{Individual unanchored cross-form absorption.} Among the $257$ primitive non-ground linear forms in $[-2,2]^4$ up to sign, $54$ are anchored in a unique least flat of $\mathcal{L}_{\Q}(M_4^*)$ and $203$ are unanchored. Assigning each unanchored form $f$ the intersection subspace $I_f := \bigcap \{U_\Lambda : \Lambda \in \mathcal{L}_{\Q}(M_4^*),\, f \in \operatorname{span}_{\Q}(\Lambda)\}$ extends the fixed generic model closure-respectingly for $201$ of the $203$ forms individually ($\frac{1}{4}\dim I_f \in [1,3]$), leaving only $\Delta_y = y_1 - y_3$ and $w_3 = x_1 - s_2$ (which require non-generic alignment and still admit Shannon/Ingleton/Kinser-$5$ optimum $7/4$).
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Because $2$ and $3$ are units in $\mathbb{F}_{10007}$, multiplication by $2$ or $3$ is a linear automorphism on every subspace $V \le \mathbb{F}_{10007}^m$, so $H(2U \mid \mathcal{W}) = H(U \mid \mathcal{W})$ and $H(3U \mid \mathcal{W}) = H(U \mid \mathcal{W})$ hold identically on every $\mathbb{F}_{10007}$-linear polymatroid. Writing $P_{12} := \operatorname{cl}_{\Q}(z_1, z_2)$, $P_{34} := \operatorname{cl}_{\Q}(z_3, z_4)$, and $\mathrm{top} := \operatorname{cl}_{\Q}(P_{12} \cup P_{34})$, exact echelon verification over $\mathbb{F}_{10007}$ in \nolinkurl{verifiers/verify_polymatroid_obstructions.py} checks all $106$ $\Q$-closed flats, all $2{,}516$ $\le 4$-subsets, copy conditional independence $h(P_{12}) + h(y_1) = h(z_1) + h(z_2) = 7/2$ and $h(\mathrm{top}) + h(s_1, t_2) = h(P_{12}) + h(P_{34}) = 5$, and the $201/203$ individual intersection extensions $U_{\mathrm{old}(\operatorname{cl}(\Lambda \cup \{f\}))} \le I_f + U_\Lambda$.
+\end{proof}
+
+We next explain why two mechanisms that recently broke $C_{3a}$~\cite{Eriksson2026} and $C_{3b}$~\cite{Iqbal2026f}---two-copy non-Shannon hierarchies with cross-copy sums and random-selector slope involutions---cannot break $7/4$ on $C_{3c}$.
+
+\begin{theorem}[All-$k$ independent-copy Vandermonde obstruction and $\mathrm{GL}_2(\Z)$ non-symmetry]\label{thm:vandermonde-7d}
+\leavevmode
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=*]
+  \item \textbf{All-$k$ independent-copy obstruction.} For any integer $k \ge 1$, let $(X_1, Y_1), \dots, (X_k, Y_k)$ be $k$ formal independent copies over $\Q^{2k}$. Over $\mathbb{F}_{10007}^{7k} = \bigoplus_{r=1}^k B_r$ ($\dim B_r = 7$), partition the $16$ Vandermonde vectors $\{(1, j, j^2, \dots, j^6) \in \mathbb{F}_{10007}^7 : 0 \le j < 16\}$ into four $4$-element sets spanning $4$-dimensional subspaces $V_{r,0}, V_{r,1}, V_{r,2}, V_{r,3} \le B_r$, and for each nonzero rational linear form $f = \sum_{r=1}^k (\alpha_r X_r + \beta_r Y_r)$ assign $U_f := \bigoplus_{r : (\alpha_r,\beta_r)\ne(0,0)} W_r(\alpha_r, \beta_r)$, where $W_r(\alpha,\beta) = V_{r,i}$ if $(\alpha,\beta)$ is proportional over $\Q$ to the $i$-th good direction in $\{(1,0),(0,1),(1,1),(1,2)\}$, and $W_r(\alpha,\beta) = B_r$ otherwise (including $(\alpha,\beta) \propto (1,-1)$). Setting $h(S) := \frac{1}{4}\dim(\sum_{f \in S} U_f)$ realizes an entropic distribution on $\mathbb{F}_{10007}^{7k}$ satisfying:
+  \begin{enumerate}[label=\textup{(\alph*)}]
+    \item exact independence across copies, invariance under all copy permutations, $h(\pi(Z_r)) = 1$ for $\pi \in \{x,y,s,t\}$, and $h(d(Z_r)) = 7/4$;
+    \item every $\Q$-linear functional dependence among arbitrary scalar cross-forms and individual difference decodings $d(Z_r) \implies Z_r$;
+    \item every universally valid $n$-variable information inequality (including all $4$-variable Ingleton and $5$-variable Mat\'u\v{s}/Csirmaz cuts, each of the form $m_0\,\Ing + \sum I(\cdot;\cdot\mid\cdot) \ge 0$); and
+    \item scalar conditional Katz--Tao $h(f - g \mid \mathcal{W}) \le \frac{1}{2}\bigl(h(f \mid \mathcal{W}) + h(g \mid \mathcal{W}) + h(f+g \mid \mathcal{W})\bigr) + \frac{1}{4}h(f+2g \mid \mathcal{W})$ for all scalar linear forms $f, g$ and arbitrary multi-copy conditioning tuples $\mathcal{W}$.
+  \end{enumerate}
+  \item \textbf{Absence of selector symmetry.} Unlike the three-slope set $\{(1,0),(0,1),(1,1)\}$ of $C_{3b}$ (which admits the $\mathrm{GL}_2(\Z)$ swap $(X,Y) \mapsto (Y,X)$ negating $X - Y$), the only $\mathrm{GL}_2(\Z)$ matrices preserving the projective lines of $\{(1,0),(0,1),(1,1),(1,2)\}$ while fixing $\Q(1,-1)$ are $\pm I_2$.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+For~(i), any two of the four $4$-dimensional Vandermonde subspaces in $B_r$ come from $8$ distinct nodes on the rational normal curve in $\mathbb{F}_{10007}^7$, whose first $7$ rows have nonzero Vandermonde determinant, so $V_{r,i} + V_{r,j} = B_r$ for all $i \ne j$. Componentwise rational determination holds because any two independent coefficient pairs $(\alpha_r,\beta_r), (\alpha_r',\beta_r')$ span $B_r$, while proportional nonzero pairs receive the identical subspace $W_r$. Evaluating the assigned row matrices on a uniform vector in $(\mathbb{F}_{10007}^{7k})^*$ realizes $h$ as an exact normalized discrete entropy, ensuring~(a)--(c).
+
+For~(d), since every form $q$ is assigned a block-diagonal subspace $U_q = \bigoplus_{r=1}^k W_r(q)$, any conditioning sum $U_{\mathcal{W}} = \sum_{q \in \mathcal{W}} U_q = \bigoplus_{r=1}^k U_{\mathcal{W}, r}$ also splits as a direct sum across blocks $B_r$, where each $U_{\mathcal{W}, r}$ is $\{0\}$, one of the four $4$-dimensional spaces $V_{r,i}$, or $B_r$. In a single block $B_r$ modulo $U_{\mathcal{W}, r}$ (trivially $0 \le \mathrm{RHS}$ if $(f-g)_r = 0$):
+\begin{itemize}[leftmargin=*]
+  \item If $f_r, g_r$ are linearly independent, then $(f-g)_r, f_r, g_r, (f+g)_r, (f+2g)_r$ lie in five pairwise distinct projective directions. When $U_{\mathcal{W},r} = \{0\}$, each of $f_r, g_r, (f+g)_r, (f+2g)_r$ has rank $4$ or $7$, giving weighted sum $\ge \frac{1}{2}(4+4+4) + \frac{1}{4}(4) = 7 \ge \dim W_r(f-g)$. When $U_{\mathcal{W},r} = V_{r,i}$ ($\dim 4$), at most one of the four right-hand directions coincides with $V_{r,i}$ (residual $0$) while every other direction spans $B_r$ over $V_{r,i}$ (residual $3$), giving weighted right-hand side at least $\frac{1}{2}(0 + 3 + 3) + \frac{1}{4}(3) = \frac{15}{4} > 3 \ge \dim(B_r / V_{r,i})$. When $U_{\mathcal{W},r} = B_r$, all residuals vanish.
+  \item If $f_r, g_r$ are proportional and $(f-g)_r \ne 0$, all nonzero combinations among $f_r, g_r, (f+g)_r, (f+2g)_r, (f-g)_r$ share the identical subspace $W_r$ (residual $r_0 \in \{0, 3, 4, 7\}$), and at most one of the four right-hand combinations vanishes, leaving weights summing to at least $\frac{1}{2} + \frac{1}{2} + \frac{1}{4} = \frac{5}{4} \ge 1$ on $r_0$.
+\end{itemize}
+Summing over $r = 1, \dots, k$ proves~(d) for every conditioning tuple $\mathcal{W}$.
+
+For~(ii), pass to projective slopes $z = \beta/\alpha \in \Q \cup \{\infty\}$, where the four good slopes are $\{0, \infty, 1, 2\}$ (harmonic cross-ratio $-1$) and the target slope is $-1$. The $\mathrm{PGL}_2(\Q)$ set stabilizer of $\{0, \infty, 1, 2\}$ has order~$8$, consisting of the identity and the seven M\"obius transformations $2/z$, $2(z-1)/(z-2)$, $(z-2)/(z-1)$, $z/(z-1)$, $2-z$, $(2z-2)/z$, and $2/(2-z)$, which map $z = -1$ to $-2, 4/3, 3/2, 1/2, 3, 4,$ and $2/3$ respectively. None fixes $-1$, so only scalar matrices survive in $\mathrm{GL}_2(\Q)$, leaving $\pm I_2$ in $\mathrm{GL}_2(\Z)$.
+\end{proof}
+
+Finally, we analyze the entropic relaxation motivated by the $2 \times 2$ common-$C$ rectangle-square counts of Theorem~\ref{thm:rectangles}(iii). For four cells $(i,j) \in \{1,2\}^2$ coded by $(A_i, B_j, C) = (y_{f,ij}, y_{g,ij}, t_{h,ij})$ with edges $e_{ij}=(b_{ij},s_{ij}), f_{ij}=(a_{ij},s_{ij}), g_{ij}=(b_{ij},c_{ij}), h_{ij}=(a_{ij},c_{ij})$, shared column labels $U_j := C - 2B_j = 2b_{ij} - a_{ij} = t_{f,ij} - 2y_{e,ij}$, shared row labels $V_i := C - A_i = 2c_{ij} - s_{ij} = t_{g,ij} - y_{e,ij}$, and pairs $P_{ij} := (y_{e,ij}, t_{f,ij})$, normalizing uniform-square entropies by $\ln N$ at deficit $\gamma = 0$ motivates the endpoint constraints $h(A_1,A_2,B_1,B_2,C) = 5$, $h(\text{cell}_{ij}) = h(A_i,B_j,C) = 3$, $h(e_{ij}) = 7/4$, $h(b_{ij},a_{ij},s_{ij}) = 5/2$, $h(U_j) = h(V_i) = 3/2$, single-cell column cap $h(P_{ij}, B_j, C) \le 5/2$, two-cell column cap $h(B_j, C, P_{1j}, P_{2j}) \le 3$, and cycle decoding $d_{e,11} + d_{e,22} = d_{e,12} + d_{e,21}$. Define the \emph{frozen square generator family} (at most $4\cdot 2^{14} + 2^{15} + 32\cdot 7^4 = 175{,}136$ formal subsets before $\Q$-closure deduplication) by taking: (1)~all subsets of the $14$ single-cell forms ($12$ edge projections plus $U_j, V_i$) within each cell; (2)~all subsets of the $15$ global graph forms $\{A_1,A_2,B_1,B_2,C, U_1,U_2,V_1,V_2, d_{e,11},d_{e,12},d_{e,21},d_{e,22}, A_1-A_2, B_1-B_2\}$ (which generate $203$ closed graph flats, unrelated to the $203$ forms of Theorem~\ref{thm:m4-linear}); and (3)~every subset of $\{A_1,A_2,B_1,B_2,C\}$ augmented independently in each cell by $\emptyset$, one of $\{b_{ij}, s_{ij}, y_{e,ij}, t_{e,ij}\}$, the full edge $e_{ij}$, or $P_{ij}$, imposing conditional Katz--Tao on an edge whenever all five conditioned edge terms belong to the family.
+
+\begin{theorem}[$20$-dimensional $\mathbb{F}_{10007}^{20}$ representation of the frozen $2 \times 2$ common-$C$ square]\label{thm:square-20d}
+Over $\mathbb{F}_{10007}^{20} = A_1 \oplus A_2 \oplus B_1 \oplus B_2 \oplus C$ (five independent $4$-dimensional blocks, normalized by $h(\cdot) = \frac{1}{4}\dim(\cdot)$), there exists an explicit non-generic $12$-dimensional single-cell subspace template embedded into each cell $\operatorname{span}(A_i, B_j, C) \cong \mathbb{F}_{10007}^{12}$ ($i, j \in \{1,2\}$) with antidiagonal $4$-dimensional assignments for $A_1 - A_2$ and $B_1 - B_2$ (\textup{\texttt{verify\_\allowbreak polymatroid\_\allowbreak obstructions.py}}) achieving at $\gamma = 0$:
+\begin{enumerate}[label=\textup{(\roman*)},leftmargin=*]
+  \item exact endpoint dimensions: $\dim(A_1,A_2,B_1,B_2,C) = 20$ ($h = 5$), $\dim(\text{cell}_{ij}) = 12$ ($h = 3$), $\dim(e_{ij}) = 7$ ($h = 7/4$), $\dim(\text{projections}) = 4$ ($h = 1$), $\dim(b_{ij},a_{ij},s_{ij}) = 10$ ($h = 5/2$), $\dim(U_j) = \dim(V_i) = 6$ ($h = 3/2$), $\dim(P_{ij}, B_j, C) = 10$ ($h = 5/2$), and two-cell column rank $\dim(B_j, C, P_{1j}, P_{2j}) = 12$ ($h = 3$);
+  \item zero local rational-closure, join-compatibility, or intra-cell conditional Katz--Tao failures across all $118$ closed cell flats ($240$ spans), zero failures across all $203$ fifteen-generator graph flats (including $d_{e,11}+d_{e,22}=d_{e,12}+d_{e,21}$), zero remote cross-cell decoding failures across all $251$ triggers, and zero two-cell join failures across all $14{,}527$ flat pairs;
+  \item across the $1{,}280$-state broader cross-cell conditional Katz--Tao test, exactly four violations occur ($1$ at $K_g$ on edge~$g_{11}$, $1$ at $K_f$ on edge~$f_{11}$, and $2$ at $K_*$ on edges~$f_{11}$ and~$g_{11}$, each with residual rank vector $(1,1,1,1,2)$, i.e., $7 < 8$), and every one of these four cuts requires adjoining the target ordinate $c_{11}$ (or $a_{11} = 2c_{11} - C$) to a conditioning state outside the $175{,}136$-state frozen square generator family.
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+In a single cell $\mathbb{F}_{10007}^{12}$ with basis $\varepsilon_0, \dots, \varepsilon_{11}$, assign $b = \langle \varepsilon_0,\varepsilon_1,\varepsilon_8,\varepsilon_{10}\rangle$, $a = \langle \varepsilon_2,\varepsilon_3,\varepsilon_9,\varepsilon_{11}\rangle$, $s = \langle \varepsilon_4,\varepsilon_5,\varepsilon_8,\varepsilon_9\rangle$, $c = \langle \varepsilon_6,\varepsilon_7,\varepsilon_{10},\varepsilon_{11}\rangle$ (so $E_e=b+s, E_f=a+s, E_g=b+c, E_h=a+c$ have dimension~$7$ and each two-edge path has dimension~$10$), and define the eight $4$-dimensional edge projections
+\begin{align*}
+  y_e &= \langle \varepsilon_0+\varepsilon_8,\, \varepsilon_1+\varepsilon_9,\, \varepsilon_4+\varepsilon_8,\, \varepsilon_5+\varepsilon_{10}\rangle, &
+  t_e &= \langle \varepsilon_0-\varepsilon_8,\, \varepsilon_1-\varepsilon_9,\, \varepsilon_4-\varepsilon_8,\, \varepsilon_5-\varepsilon_{10}\rangle, \\
+  y_f &= \langle \varepsilon_2+\varepsilon_8,\, \varepsilon_3+\varepsilon_9,\, \varepsilon_4-\varepsilon_{11},\, \varepsilon_5-\varepsilon_9\rangle, &
+  t_f &= \langle \varepsilon_2-\varepsilon_8,\, \varepsilon_3-\varepsilon_9,\, \varepsilon_4+\varepsilon_{11},\, \varepsilon_5+\varepsilon_9\rangle, \\
+  y_g &= \langle \varepsilon_0+\varepsilon_{11},\, \varepsilon_1+\varepsilon_{10},\, \varepsilon_6+\varepsilon_8,\, \varepsilon_7+\varepsilon_{10}\rangle, &
+  t_g &= \langle \varepsilon_0-\varepsilon_{11},\, \varepsilon_1-\varepsilon_{10},\, \varepsilon_6-\varepsilon_8,\, \varepsilon_7-\varepsilon_{10}\rangle, \\
+  y_h &= \langle \varepsilon_2+\varepsilon_{11},\, \varepsilon_3+\varepsilon_{10},\, \varepsilon_6-\varepsilon_{11},\, \varepsilon_7-\varepsilon_9\rangle, &
+  t_h &= \langle \varepsilon_2-\varepsilon_{11},\, \varepsilon_3-\varepsilon_{10},\, \varepsilon_6+\varepsilon_{11},\, \varepsilon_7+\varepsilon_9\rangle.
+\end{align*}
+Eliminating $\varepsilon_4,\varepsilon_5$ from $y_e + t_f$ and $\varepsilon_6,\varepsilon_7$ from $y_g + t_h$ shows directly that $(y_e + t_f) \cap (a + b) = (y_g + t_h) \cap (a + b) = \langle \varepsilon_0+\varepsilon_8, \varepsilon_1+\varepsilon_9, \varepsilon_2-\varepsilon_8, \varepsilon_3-\varepsilon_9, \varepsilon_8-\varepsilon_{11}, \varepsilon_{10}-\varepsilon_9\rangle$ is a common $6$-dimensional column-label space $U \le y_g + t_h$, and symmetrically $(y_e + t_g)\cap(s+c) = (y_f + t_h)\cap(s+c)$ is a common $6$-dimensional row-label space $V \le y_f + t_h$. Changing basis on $\mathbb{F}_{10007}^{12}$ to $(y_f, y_g, t_h) = (A, B, C)$ lowers $\dim(y_e, t_f, B, C)$ to $10$ and embeds cell $(i,j) \in \{1,2\}^2$ into $A_i \oplus B_j \oplus C \le \mathbb{F}_{10007}^{20}$, automatically sharing $U_j$ down columns, sharing $V_i$ across rows, giving $\dim(B_j, C, P_{1j}, P_{2j}) = 12$, and passing every closure and decoding check in~(i)--(ii) (\nolinkurl{verifiers/verify_polymatroid_obstructions.py}).
+
+For~(iii), write the coordinates of $(A_1, B_1, C)$ in target cell $(1,1)$ as $(A^{(0..3)}, B^{(0..3)}, C^{(0..3)})$ and set $\xi_1 = A^{(0)}-C^{(0)}$, $\xi_2 = A^{(1)}-C^{(1)}$, $\xi_3 = B^{(2)}-C^{(2)}$, $\xi_4 = B^{(3)}-C^{(3)}$, $\xi_5 = A^{(2)}+\xi_1$, $\xi_6 = A^{(3)}$, $\xi_7 = B^{(0)}+\xi_3$, $\xi_8 = B^{(1)}$. Under the $(A,B,C)$ basis change, $d_{e,21}$ in cell $(2,1)$ intersects $\operatorname{span}(B_1, C)$ in $\langle \xi_7, \xi_8, \xi_4\rangle$, while $b_{12} + y_{e,22}$ eliminates $B_2^{(3)} - C^{(3)}$ to supply $\xi_2$ without freeing $B_2^{(2)}$. Hence intersecting $\operatorname{span}(C, d_{e,21}, b_{12}, y_{e,22})$ with $\operatorname{span}(A_1, B_1, C)$ yields the $8$-dimensional cut $K_g := \langle C, \xi_7, \xi_8, \xi_2, \xi_4\rangle$; symmetrically $K_f := \langle C, \xi_5, \xi_6, \xi_2, \xi_4\rangle$ ($\dim 8$), and adjoining $y_{e,11}$ to either gives $K_* := \langle C, \xi_7, \xi_8, \xi_5, \xi_6, \xi_2, \xi_4\rangle$ ($\dim 10$). Modulo $K_g$, the five spaces of edge $g_{11} = (b_{11}, y_{g,11}, c_{11}, t_{g,11}, d_{g,11})$ project onto $\langle A^{(0)}+B^{(2)}\rangle$, $\langle B^{(2)}\rangle$, $\langle A^{(0)}-B^{(2)}\rangle$, $\langle A^{(0)}\rangle$, and $\langle A^{(0)}, B^{(2)}\rangle$, giving residual ranks $(1,1,1,1,2)$ and $2(1+1+1)+1 = 7 < 8$ (and analogously for $K_f$ on $f_{11}$ and $K_*$ on $f_{11}, g_{11}$). Forming these conditional Katz--Tao rows requires adjoining $c_{11}$ (or $a_{11} = 2c_{11} - C$), which at $K_g, K_f$ creates a mixed remote-plus-$c_{11}$ state absent from rule~(3) above (which allows only $e$-anchoring singletons $\{b,s,y_e,t_e\}$, $e$, or $P$), and at $K_*$ exposes $A_1 + B_1 + c_{11} \equiv 0 \pmod{K_*}$ via $y_{e,11} = A_1 + B_1 + c_{11} - C$, a relation outside the partition spans of $\{0, C, A_1, A_2, C-2B_1, C-2B_2\}$.
+\end{proof}
+
+\begin{remark}[Open problems]\label{rem:open}
+Four concrete questions emerge from Theorems~\ref{thm:rectangles}--\ref{thm:square-20d}:
+\begin{enumerate}[label=(\arabic*),leftmargin=*]
+  \item \emph{Excess-scaled self-glue stability:} Does there exist $\theta_0 \in [3/2, 7/4)$ and $c_0 > 0$ such that $I_{\mathrm{self}}(Z) \ge c_0(D(Z) - \theta_0 M(Z))_+$ for all finitely supported difference-injective abelian laws $Z$? By Theorem~\ref{thm:selfglue}(i), any positive constant implies $C_{3c} \le C_{3c}^{\mathrm{all}} < 7/4$.
+  \item \emph{Rectangle-completion overlap saving:} Does there exist $\sigma > 0$ such that $\rho(E) \le C_0 N^{-\sigma}$ for all finite nonempty difference-injective $E \subset \Z^2$ (Theorem~\ref{thm:rectangles}(ii))?
+  \item \emph{Torsion-free weight barrier:} Does $C_{3c}$ satisfy a weighted inequality $D \le \sum_\pi w_\pi H_\pi$ over $\Z$ with $w_y + w_s < 1$, and does Conjecture~\ref{conj:stationary} ($C_{3c} = \alpha^*_\infty < C_{3c}^{\mathrm{all}}$) hold?
+  \item \emph{Strengthened $2 \times 2$ square:} If one adjoins the target-cell ordinate joins of $K_g, K_f, K_*$ in Theorem~\ref{thm:square-20d}(iii) together with path regularity $I(a_{ij};b_{ij}) \le 20\gamma$, does another subspace draw in $\mathbb{F}_{10007}^{20}$ (or non-linear polymatroid) still achieve $\gamma = 0$?
+\end{enumerate}
+\end{remark}
+
+\section{Reproducibility and Formal Verification}
+\label{sec:repro}
+
+All Lean~4 proofs, rational witness certificates, and zero-float Python verifiers are archived in the public repository \url{https://github.com/Aargau/katz-tao-four-slope} (and included in the \texttt{anc/} directory of the arXiv source bundle). None of the verifiers uses floating-point arithmetic or third-party Python packages; an automated abstract-syntax-tree check confirms zero \texttt{float} literals and zero \texttt{float()} calls across \nolinkurl{verifiers/*.py}.
+
+From the repository root, once the precompiled Mathlib~4 cache is fetched, the full verification suite and $14$-mutant injection self-tests run in under three minutes:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Lean~4.36.0 formalization of Theorem~\ref{thm:kt4}:}
+\begin{verbatim}
+cd lean && lake exe cache get && lake build Dec2026Bounds Verify && cd ..
+\end{verbatim}
+  compiles \nolinkurl{lean/Dec2026Bounds/KatzTaoFourSlope.lean} ($1{,}951$ lines) and verifies via \texttt{\#print axioms} in \nolinkurl{lean/Verify.lean} that \texttt{kt4\_claim1}, \texttt{kt4\_claim2}, \texttt{kt4\_claim3}, and \texttt{kt4\_claim3\_nat} depend only on standard Lean axioms \texttt{[propext, Classical.choice, Quot.sound]} with zero \texttt{sorry} and zero \texttt{native\_decide}.
+  \item \textbf{Lower bounds, torsion separation, non-attainment, and Bareiss curvature (Theorems~\ref{thm:z-lower}, \ref{thm:finab}, \ref{thm:nonattainment}, \ref{thm:curvature}, $4/4$ mutants killed):}
+\begin{verbatim}
+python -I -B verifiers/verify_lower_bounds_and_rigidity.py --selftest
+\end{verbatim}
+  \item \textbf{Combinatorial reductions, Bohr-hash splits, and rectangle/square counts (Theorems~\ref{thm:kt4}, \ref{thm:bohr}, \ref{thm:rectangles}, $6/6$ mutants killed):}
+\begin{verbatim}
+python -I -B verifiers/verify_combinatorial_reductions.py --selftest
+\end{verbatim}
+  \item \textbf{$\mathbb{F}_{10007}$ linear-subspace representations and $\mathrm{GL}_2(\Z)$ checks (Theorems~\ref{thm:m4-linear}, \ref{thm:vandermonde-7d}, \ref{thm:square-20d}, $4/4$ mutants killed):}
+\begin{verbatim}
+python -I -B verifiers/verify_polymatroid_obstructions.py --selftest
+\end{verbatim}
+\end{itemize}
+
+\section{AI Contributions and Cross-Model Audit Protocol}
+\label{sec:ai}
+
+This research was conducted using a role-separated multi-vendor protocol across OpenAI GPT-6.3 Astra \& GPT-6.2 Astra, Anthropic Claude Mythos~5.2 \& Claude Opus~5.5, Google Gemini Carbon, and Subquadratic Savant~1.4 under human direction and adjudication:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Human author (Justin Bronder):} Problem selection, research-harness architecture (paired assume-true/assume-false branches, hash-frozen blind packets, planted controls, and pivot criteria), cross-model synthesis, and final manuscript verification.
+  \item \textbf{Proof, construction, and formalization development:} GPT-6.3 Astra (\texttt{gpt-6.3-astra}) originated the shared-difference triple-multiplicity reduction (Theorem~\ref{thm:kt4}), the two-copy Bohr-hash dissociation and four-edge rectangle-overlap theorems (Theorems~\ref{thm:bohr}--\ref{thm:rectangles}), the $73+75$-atom stationary extension, finite-support non-attainment, and Bareiss product curvature proofs (Theorems~\ref{thm:z-lower}, \ref{thm:nonattainment}, \ref{thm:curvature}), and the $7$-dimensional Vandermonde and $20$-dimensional square subspace obstructions (Theorems~\ref{thm:vandermonde-7d}--\ref{thm:square-20d}); GPT-6.2 Astra originated the $1.6780073994$ finite-abelian witness, subgroup bounds, cycle inequality, and affine-incidence family $Z_q$ (Theorem~\ref{thm:finab}(ii), Proposition~\ref{prop:subgroup}, Theorem~\ref{thm:selfglue}). Claude Mythos~5.2 developed the $2$-torsion weight floor and Katz--Tao-weighted $\Z$ witness (Theorem~\ref{thm:finab}(i,iii)), the characteristic-$10007$ cross-form absorption census (Theorem~\ref{thm:m4-linear}), and an independent hand derivation of the $20$-dimensional square template. Gemini Carbon authored the $1{,}951$-line Lean~4.36.0 formalization (\nolinkurl{KatzTaoFourSlope.lean}), the sibling~\cite{Eriksson2026,Iqbal2026f} barrier audits, and the standalone zero-float verifier suite.
+  \item \textbf{Blind cross-vendor auditing:} Claims underwent isolated reciprocal and cold blind reviews across distinct model families (including Claude Opus~5.5 and Subquadratic Savant~1.4 passing $6/6$ planted controls on Theorem~\ref{thm:kt4}, reciprocal refutations of flawed marginal-incompatibility and $F < 1$ sub-claims, role-separated Pass~A/B/C manuscript audits, and $14$-mutant verifier self-tests). AI reviews serve solely as an error-finding mechanism and do not substitute for machine-checked Lean~4 proofs, exact rational certificates, or human peer review.
+\end{itemize}
+
+\begin{thebibliography}{99}
+
+\bibitem{Bourgain1999}
+J.~Bourgain,
+\emph{On the dimension of Kakeya sets and related maximal inequalities},
+Geom.\ Funct.\ Anal.\ \textbf{9} (1999), no.~2, 256--282.
+
+\bibitem{Eriksson2026}
+L.~Eriksson,
+\emph{Exact minimax duality and sharp world records for the two-copy Mat\'u\v{s}--Csirmaz sum--difference hierarchy},
+AIRR.SCIENCE \texttt{ARR-2026-4W1AYWVB5V8819ZB}, December 2026,
+\url{https://github.com/lluiseriksson/ghr-c3a-minimax-twocopy-matus}.
+
+\bibitem{Farnamfar2026}
+A.~Farnamfar,
+\emph{A new record for the Katz--Tao sum--difference exponent},
+Zenodo preprint, October 2026, \url{https://doi.org/10.5281/zenodo.23714415}.
+
+\bibitem{GGSWT2025}
+B.~Georgiev, J.~G\'omez-Serrano, T.~Tao, and A.~Z.~Wagner,
+\emph{Mathematical exploration and discovery at scale},
+preprint, \href{https://arxiv.org/abs/2511.02864}{arXiv:2511.02864} (November 2025).
+
+\bibitem{GreenRuzsa2019}
+B.~Green and I.~Z.~Ruzsa,
+\emph{On the arithmetic Kakeya conjecture of Katz and Tao},
+Period.\ Math.\ Hungar.\ \textbf{78} (2019), no.~1, 135--151.
+
+\bibitem{Griego2026}
+S.~Griego,
+\emph{$26$-point entropy certificate for $C_{3c}$},
+in \emph{Optimization Problems}, \url{https://github.com/teorth/optimizationproblems/pull/70} (2026).
+
+\bibitem{GHR2007}
+K.~Gyarmati, F.~Hennecart, and I.~Z.~Ruzsa,
+\emph{Sums and differences of finite sets},
+Functiones et Approximatio \textbf{37} (2007), no.~1, 175--186.
+
+\bibitem{Iqbal2026f}
+R.~Iqbal,
+\emph{Exact pure-Shannon proof of $C_{3b} \le C_{\mathrm{all}} \le 122/67$ via $7$-vertex conditional-copy exchangeability},
+in \emph{Optimization Problems}, \url{https://github.com/teorth/optimizationproblems/pull/663} (December 2026).
+
+\bibitem{Jaswal2026}
+M.~Jaswal,
+\emph{Two-law entropy certificate for $C_{3c}$},
+Zenodo dataset \url{https://doi.org/10.5281/zenodo.23289305} and \url{https://github.com/teorth/optimizationproblems/pull/221} (2026).
+
+\bibitem{KatzTao1999}
+N.~H.~Katz and T.~Tao,
+\emph{Bounds on arithmetic projections, and applications to the Kakeya conjecture},
+Math.\ Res.\ Lett.\ \textbf{6} (1999), no.~5--6, 625--630.
+
+\bibitem{KatzTao2002}
+N.~H.~Katz and T.~Tao,
+\emph{New bounds for Kakeya problems},
+J.\ Anal.\ Math.\ \textbf{87} (2002), 231--263.
+
+\bibitem{Kleinwaks2026c}
+H.~Kleinwaks,
+\emph{Improved upper bound on the Gyarmati--Hennecart--Ruzsa sum--difference constant},
+PALOMAR Registry \texttt{PALOMAR-2026-09-30-000021 v1} (2026).
+
+\bibitem{Lemm2015}
+M.~Lemm,
+\emph{New counterexamples for sums-differences},
+Proc.\ Amer.\ Math.\ Soc.\ \textbf{143} (2015), no.~9, 3863--3868.
+
+\bibitem{Lin2026}
+Y.~Lin,
+\emph{$147$-point entropy certificate for $C_{3c}$},
+in \emph{Optimization Problems}, \url{https://github.com/teorth/optimizationproblems/pull/185} (2026).
+
+\bibitem{MI2026}
+Mosaic Intelligence,
+\emph{$95$-point entropy certificate for $C_{3c}$},
+Zenodo dataset \url{https://doi.org/10.5281/zenodo.20794135} (2026).
+
+\bibitem{Pinho2026c}
+R.~Pinho,
+\emph{Two-law $71+71$-point base-$71$ entropy certificate for $C_{3c}$},
+verification archive \url{https://github.com/rpinho/math-certificates/tree/026e4e27da06bf35f543e9e879f4657fb20ce70b/c3c} (December 2026).
+
+\bibitem{TaoOpt3c}
+T.~Tao et al.,
+\emph{Optimization Problems: $4$-slope Kakeya-type sum--difference constant ($3\mathrm{c}$)},
+\url{https://github.com/teorth/optimizationproblems/blob/main/constants/3c.md} (accessed December 11, 2026).
+
+\bibitem{Toledo2026a}
+C.~Toledo,
+\emph{Independent replay of the $147$-point certificate for $C_{3c}$},
+Zenodo archive \url{https://doi.org/10.5281/zenodo.23171167} (2026).
+
+\bibitem{Toledo2026b}
+C.~Toledo,
+\emph{Independent replay of the two-law Jaswal certificate for $C_{3c}$},
+\url{https://github.com/carlostoledo1891/cert-machine/tree/992515001c62aa0eb252adffff71974375e87054} (2026).
+
+\end{thebibliography}
+
+\end{document}
