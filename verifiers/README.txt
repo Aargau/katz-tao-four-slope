@@ -36,9 +36,12 @@ Files in anc/
   exact Fermat-257 n=4 C_4-free certificate Q > 0.08 bits, and F_13 variable-fiber Z/W drop
   vs. universal entropic G-monotonicity; Theorem 7.1), one-corner parity bridges, 4-block
   transfer identities, and [2m+3]x[2] splices (Theorem 7.2), single-fiber decoded-triple
-  sifting realizations E_sift subset Z^2 (Proposition 7.3), and 4-slope shared-linear-hash
-  variance cap <= 1/4 plus 107-flat 4-cycle primal at 7/4 (Proposition 7.4)
-  (6/6 injected falsehood mutants killed under --selftest).
+  sifting realizations E_sift subset Z^2 (Proposition 7.3), 4-slope shared-linear-hash
+  variance cap <= 1/4 plus 107-flat 4-cycle primal at 7/4 (Proposition 7.4), and 4-face
+  parity-uniqueness witnesses, 15-vertex cube/proper-shadow inclusions, single/pairwise
+  optimal dual-weight floors (> 0.030631, >= 1/7), and exact finite star balancing on U_Z
+  (Theorem 7.5)
+  (8/8 injected falsehood mutants killed under --selftest).
 - replay_pinho_2026c.py : Independent clean-room zero-float second-party replay of Pinho
   [Pin2026c] 71+71-atom certificate (5/5 injected falsehood mutants killed under --selftest).
 
@@ -49,7 +52,7 @@ python -I -B anc/verify_combinatorial_reductions.py
 python -I -B anc/verify_polymatroid_obstructions.py
 python -I -B anc/verify_structural_separations.py
 
-# Optional 22-mutant self-tests (4/4 + 7/7 + 5/5 + 6/6):
+# Optional 24-mutant self-tests (4/4 + 7/7 + 5/5 + 8/8):
 python -I -B anc/verify_lower_bounds_and_rigidity.py --selftest
 python -I -B anc/verify_combinatorial_reductions.py --selftest
 python -I -B anc/verify_polymatroid_obstructions.py --selftest

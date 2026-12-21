@@ -2,7 +2,10 @@
 rectangle-excess arboricity/refinement vs. integer parabola refutation of excess-scaled
 stability above 3/2 (resolving Open Problem 1), one-corner arithmetic decoder rigidity
 vs. growing-alphabet splices, single-fiber decoded-triple DRC sifting realizations over Z^2,
-four-slope shared-linear-hash variance obstructions, and 107-flat 4-cycle feasibility at 7/4.
+four-slope shared-linear-hash variance obstructions, 107-flat 4-cycle feasibility at 7/4,
+and the 4-projection arithmetic entropy body U_Z (4-face parity-uniqueness witnesses,
+15-vertex cube and proper-shadow cube inclusions, single/pairwise optimal dual-weight
+floors, and exact finite star balancing).
 
 Dependencies: Python >= 3.11 standard library ONLY (zero floats, zero third-party packages).
 Passes the CI AST zero-float audit (zero float literals, zero float() calls).
@@ -13,12 +16,12 @@ Usage:
 """
 from __future__ import annotations
 
+import sys
 from collections import Counter, defaultdict
 from fractions import Fraction
 from functools import cache
 from itertools import combinations, permutations, product
-from math import prod
-import sys
+from math import gcd, prod
 
 
 def require(cond: bool, msg: str) -> None:
@@ -165,7 +168,7 @@ def check_stepped_parabola_graph(n: int, p: int, k: int, enforce_window: bool = 
     total_edges = (size**2) * p
     require(len(ds) == total_edges, "difference injectivity failed on stepped parabola")
     for side in (rows, cols):
-        require(len(side) == size * p and set(len(v) for v in side.values()) == {size}, "biregularity failed")
+        require(len(side) == size * p and {len(v) for v in side.values()} == {size}, "biregularity failed")
     common = Counter(pair for col in cols.values() for pair in combinations(sorted(col), 2))
     require(max(common.values()) == 1, "C_4-freeness violated")
     rect_count = sum(len(r) ** 2 for r in rows.values()) + 2 * sum(m * m for m in common.values())
@@ -491,8 +494,8 @@ def check_four_slope_variance_cap(claimed_cap: Fraction = Fraction(1, 4)) -> Non
     # 1. Exact sum-of-squares algebraic identity:
     #    4*(a*b - w^2) + a*(1 - a - 4*b - 4*w) + (a + 2*w)^2 == a
     grid = [Fraction(i, 6) for i in range(-9, 10)]
-    for a in [Fraction(i, 6) for i in range(0, 7)]:
-        for b in [Fraction(i, 6) for i in range(0, 7)]:
+    for a in [Fraction(i, 6) for i in range(7)]:
+        for b in [Fraction(i, 6) for i in range(7)]:
             for w in grid:
                 lhs = 4 * (a * b - w * w) + a * (1 - a - 4 * b - 4 * w) + (a + 2 * w) ** 2
                 require(lhs == a, "sum-of-squares variance identity failed")
@@ -502,7 +505,7 @@ def check_four_slope_variance_cap(claimed_cap: Fraction = Fraction(1, 4)) -> Non
     # 2. Exact attainment on 3b (3/4 at (1, 1, -1/2)) vs 3c (1/4 at (1, 1/2, -1/2))
     a3, b3, w3 = Fraction(1), Fraction(1), Fraction(-1, 2)
     require(a3 <= 1 and b3 <= 1 and a3 + b3 + 2 * w3 <= 1 and a3 * b3 - w3 * w3 == Fraction(3, 4), "3b optimum failed")
-    require(a3 + 4 * b3 + 4 * w3 == 3 > 1, "3b optimum must violate 4th-slope variance cap")
+    require(a3 + 4 * b3 + 4 * w3 == 3, "3b optimum must violate 4th-slope variance cap")
 
     a4, b4, w4 = Fraction(1), Fraction(1, 2), Fraction(-1, 2)
     require(
@@ -606,6 +609,276 @@ def verify_proposition_7_4() -> None:
 
 
 # ==============================================================================
+# Suite 5: Theorem 7.5 (Arithmetic Entropy Body U_Z, 15-Vertex Cube & Proper
+#          Shadows, Single/Pairwise Dual-Weight Floors, Exact Finite Balancing)
+# ==============================================================================
+
+W_STAR_73X75 = (
+    Fraction("0.437657727194554280664241462969369085218634377088657729609416102851116527297144"),
+    Fraction("0.567962654558584917548197095439502186169396389292909182654773591140895454492024"),
+    Fraction("0.417401296717554119630287572961152066977235245744096575569092585569199874185339"),
+    Fraction("0.251872532836422912374164674056753985140737404606239672536402592576428564440351"),
+)
+
+
+def check_parity_four_faces_and_cube(omit_y_x_coeff: int = 2) -> None:
+    # 1. Asymmetric weighted parity-unique zero-sum family in Z^3:
+    #    {(0, 0, 0): 1, (1, 0, -1): 2, (0, 1, -1): 4}.
+    #    Before cyclic symmetrization, A, B, A+B have distinct histograms {0:5,1:2}, {0:3,1:4}, {0:1,1:6}.
+    base_triples = [
+        (0, 0, 0, 1),
+        (1, 0, -1, 2),
+        (0, 1, -1, 4),
+    ]
+    # Verify position-wise parity uniqueness (same parity => equal coordinate):
+    for pos in range(3):
+        by_par: dict[int, set[int]] = defaultdict(set)
+        for tr in base_triples:
+            by_par[tr[pos] % 2].add(tr[pos])
+        require(all(len(vals) == 1 for vals in by_par.values()), "base family violated parity uniqueness")
+
+    # 3-fold cyclic product under (a, b, c) -> (b, c, a) packed in separated radix B_rad = 32:
+    b_rad = 32
+    cyc_laws: list[tuple[int, int, int, tuple[int, int, int], tuple[int, int, int]]] = []
+    for t1, t2, t3 in product(base_triples, repeat=3):
+        a_vec = (t1[0], t2[1], t3[2])
+        b_vec = (t1[1], t2[2], t3[0])
+        w = t1[3] * t2[3] * t3[3]
+        a_int = sum(a_vec[j] * (b_rad**j) for j in range(3))
+        b_int = sum(b_vec[j] * (b_rad**j) for j in range(3))
+        cyc_laws.append((a_int, b_int, w, a_vec, b_vec))
+    require(len(cyc_laws) == 27 and sum(item[2] for item in cyc_laws) == 343, "cyclic product size/mass mismatch")
+
+    # Verify universal primitive parity injectivity on cyc_laws for all primitive (m, k) in [-6, 6]^2
+    # outside {+-(1,0), +-(0,1), +-(1,1)}:
+    excluded_dirs = {(1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (-1, -1)}
+    for m_c in range(-6, 7):
+        for k_c in range(-6, 7):
+            if (m_c == 0 and k_c == 0) or gcd(abs(m_c), abs(k_c)) != 1 or (m_c, k_c) in excluded_dirs:
+                continue
+            vals = {tuple(m_c * av[j] + k_c * bv[j] for j in range(3)) for _, _, _, av, bv in cyc_laws}
+            require(len(vals) == 27, f"primitive form ({m_c}, {k_c}) failed parity-uniqueness injectivity")
+
+    # Apply the 4 coordinate substitutions on Z^2 and verify:
+    # - d = X - Y is strictly injective (27 distinct values),
+    # - omitted projection is strictly injective (27 distinct values),
+    # - all 12 inexpensive marginals (3 per witness x 4 witnesses) have support size 8 and IDENTICAL
+    #   sorted mass histogram [6, 8, 15, 20, 36, 48, 90, 120] (exact finite entropy equality).
+    expected_hist = [6, 8, 15, 20, 36, 48, 90, 120]
+    substitutions = [
+        ("W_t", 3, lambda a, b: (a, b)),
+        ("W_s", 2, lambda a, b: (2 * a, b)),
+        ("W_x", 0, lambda a, b: (b - a, a)),
+        ("W_y", 1, lambda a, b: (omit_y_x_coeff * a, b - a)),
+    ]
+    for name, omit_idx, fn in substitutions:
+        edges = [(fn(a, b)[0], fn(a, b)[1], w) for a, b, w, _, _ in cyc_laws]
+        diffs = {x - y for x, y, _ in edges}
+        require(len(diffs) == 27, f"{name}: d = X - Y not injective")
+        proj_fns = (
+            lambda x, y: x,
+            lambda x, y: y,
+            lambda x, y: x + y,
+            lambda x, y: x + 2 * y,
+        )
+        for idx, pfn in enumerate(proj_fns):
+            hist: Counter[int] = Counter()
+            for x, y, w in edges:
+                hist[pfn(x, y)] += w
+            if idx == omit_idx:
+                require(len(hist) == 27, f"{name}: designated coordinate {idx} not injective")
+            else:
+                require(
+                    sorted(hist.values()) == expected_hist,
+                    f"{name}: inexpensive coordinate {idx} histogram {sorted(hist.values())} != {expected_hist}",
+                )
+
+    # 2. Explicit Z^2 realization of all 6 pairwise (1/2, 1/2, 1, 1) permutations via (pi_1, pi_2) = (2U, 2BV):
+    m_box = 5
+    b_box = 8 * m_box
+    pair_coeffs = ((1, 0), (0, 1), (1, 1), (1, 2))
+    for i, j in combinations(range(4), 2):
+        a1, b1 = pair_coeffs[i]
+        a2, b2 = pair_coeffs[j]
+        det = a1 * b2 - a2 * b1
+        require(det in (-2, -1, 1, 2), "unexpected projection pair determinant")
+        box_edges: list[tuple[int, int]] = []
+        for u_val, v_val in product(range(m_box), repeat=2):
+            p1 = 2 * u_val
+            p2 = 2 * b_box * v_val
+            num_x = b2 * p1 - b1 * p2
+            num_y = -a2 * p1 + a1 * p2
+            require(num_x % det == 0 and num_y % det == 0, "non-integer pairwise box solution")
+            box_edges.append((num_x // det, num_y // det))
+        require(len({x - y for x, y in box_edges}) == m_box * m_box, f"pair ({i},{j}): d not injective")
+        projs = (
+            {x for x, y in box_edges},
+            {y for x, y in box_edges},
+            {x + y for x, y in box_edges},
+            {x + 2 * y for x, y in box_edges},
+        )
+        for k in range(4):
+            expected_sz = m_box if k in (i, j) else m_box * m_box
+            require(len(projs[k]) == expected_sz, f"pair ({i},{j}) coord {k} size {len(projs[k])} != {expected_sz}")
+
+    # 3. Exact rational convex-hull generation of all 15 vertices of [alpha_r, 1]^4 \ {(alpha_r)^4}
+    #    from (1,1,1,1), the 4 stars (0,1,1,1), the 6 pairwise boxes (1/2,1/2,1,1), and the 4 parity
+    #    points (1, beta_r, beta_r, beta_r) for any 1/2 <= beta_r <= alpha_r < 2/3, plus 3D shadow check:
+    alpha_r = Fraction(557886, 1000000)
+    beta_r = Fraction(55, 100)
+    one = Fraction(1)
+    v_full = (one, one, one, one)
+    stars = [tuple(Fraction(0) if k == i else one for k in range(4)) for i in range(4)]
+    pair_pts: dict[tuple[int, int], tuple[Fraction, ...]] = {}
+    for i, j in combinations(range(4), 2):
+        pair_pts[(i, j)] = tuple(Fraction(1, 2) if k in (i, j) else one for k in range(4))
+    parity_pts = [tuple(one if k == i else beta_r for k in range(4)) for i in range(4)]
+
+    cube_15: list[tuple[Fraction, ...]] = []
+    for bits in product((alpha_r, one), repeat=4):
+        if bits == (alpha_r, alpha_r, alpha_r, alpha_r):
+            continue
+        alpha_slots = [k for k in range(4) if bits[k] == alpha_r]
+        if len(alpha_slots) == 0:
+            pt = v_full
+        elif len(alpha_slots) == 1:
+            i = alpha_slots[0]
+            # (1 - alpha_r) * star_i + alpha_r * (1,1,1,1)
+            w0, w1 = one - alpha_r, alpha_r
+            require(w0 >= 0 and w1 >= 0 and w0 + w1 == 1, "1-slot convex weights invalid")
+            pt = tuple(w0 * stars[i][k] + w1 * v_full[k] for k in range(4))
+        elif len(alpha_slots) == 2:
+            i, j = alpha_slots[0], alpha_slots[1]
+            # 2*(1 - alpha_r) * pair_(i,j) + (2*alpha_r - 1) * (1,1,1,1)
+            w0, w1 = 2 * (one - alpha_r), 2 * alpha_r - one
+            require(w0 >= 0 and w1 >= 0 and w0 + w1 == 1, "2-slot convex weights invalid")
+            pt = tuple(w0 * pair_pts[(i, j)][k] + w1 * v_full[k] for k in range(4))
+        else:
+            # 3 alpha slots: omit_i is the unique 1-slot; interpolate parity_pts[omit_i] with
+            # average of the 3 stars having 1 in slot omit_i (which equals (1, 2/3, 2/3, 2/3) perm):
+            omit_i = next(k for k in range(4) if bits[k] == one)
+            three_star_avg = tuple(
+                sum(stars[s_idx][k] for s_idx in range(4) if s_idx != omit_i) / 3 for k in range(4)
+            )
+            lam = (Fraction(2, 3) - alpha_r) / (Fraction(2, 3) - beta_r)
+            require(Fraction(0) <= lam <= one, "3-slot convex weight outside [0, 1]")
+            pt = tuple(lam * parity_pts[omit_i][k] + (one - lam) * three_star_avg[k] for k in range(4))
+        require(pt == bits, f"convex generation mismatch for {bits}: got {pt}")
+        cube_15.append(pt)
+    require(len(cube_15) == 15, "expected 15 cube vertices")
+
+    # Every 3-coordinate shadow contains all 8 vertices of [alpha_r, 1]^3:
+    for drop_i in range(4):
+        shadow_3d = {tuple(pt[k] for k in range(4) if k != drop_i) for pt in cube_15}
+        require(shadow_3d == set(product((alpha_r, one), repeat=3)), f"3D shadow dropping {drop_i} missing cube vertex")
+
+
+def check_dual_weight_floors_and_star_balancing(use_buggy_star_sign: bool = False) -> None:
+    # 1. Outward rational enclosure for alpha = 1 / log2(2*sqrt(3)):
+    log3_lo, log3_hi = log2_pos_int_iv(3)
+    c3b_lo = Fraction(1) + log3_lo / 2
+    c3b_hi = Fraction(1) + log3_hi / 2
+    alpha_lo = Fraction(1) / c3b_hi
+    alpha_hi = Fraction(1) / c3b_lo
+    require(
+        Fraction(557885891302, 10**12) < alpha_lo <= alpha_hi < Fraction(557885891303, 10**12) < Fraction(4, 7),
+        "alpha enclosure failed",
+    )
+
+    # 2. Unconditional single-weight and pairwise floors (rho >= 4/7, C_3c <= 7/4):
+    rho_min = Fraction(4, 7)
+    w_bar_min_lo = (rho_min - alpha_hi) / (Fraction(1) - alpha_hi)
+    w_unnorm_min_lo = (Fraction(1) - Fraction(7, 4) * alpha_hi) / (Fraction(1) - alpha_hi)
+    require(w_bar_min_lo > Fraction(30631639795, 10**12), "unconditional normalized dual floor failed")
+    require(w_unnorm_min_lo > Fraction(53605369642, 10**12), "unconditional unnormalized dual floor failed")
+    require(2 * rho_min - 1 == Fraction(1, 7), "unconditional pairwise normalized floor != 1/7")
+
+    # 3. Conditional floor if C_3c <= 1.674894211308:
+    rho_cond = Fraction(10**12, 1674894211308)
+    w_bar_cond_lo = (rho_cond - alpha_hi) / (Fraction(1) - alpha_hi)
+    pair_cond_lo = 2 * rho_cond - 1
+    require(w_bar_cond_lo > Fraction(88589668615, 10**12), "conditional normalized dual floor failed")
+    require(pair_cond_lo > Fraction(194105267363, 10**12), "conditional pairwise floor failed")
+
+    # 4. Exact stationary 73+75 dual vector W_STAR_73X75 normalization check:
+    w_sum = sum(W_STAR_73X75)
+    w_bar_star = tuple(w / w_sum for w in W_STAR_73X75)
+    expected_prefixes = (
+        (Fraction(261304698, 10**9), Fraction(261304700, 10**9)),
+        (Fraction(339103598, 10**9), Fraction(339103600, 10**9)),
+        (Fraction(249210543, 10**9), Fraction(249210545, 10**9)),
+        (Fraction(150381158, 10**9), Fraction(150381160, 10**9)),
+    )
+    for idx, (lo, hi) in enumerate(expected_prefixes):
+        require(lo < w_bar_star[idx] < hi, f"normalized w_star[{idx}] outside expected interval")
+    min_single = min(w_bar_star)
+    min_pair = min(w_bar_star[i] + w_bar_star[j] for i, j in combinations(range(4), 2))
+    require(min_single == w_bar_star[3] > w_bar_cond_lo, "w_star minimum coordinate check failed")
+    require(
+        min_pair == w_bar_star[2] + w_bar_star[3] > Fraction(399591702, 10**9) > pair_cond_lo,
+        "w_star minimum pair sum check failed",
+    )
+
+    # 5. Exact algebraic & integer-rounded star-compensation finite balancing checks:
+    a_wit = Fraction(56, 100)  # strictly < 4/7 = 0.571428...
+    d_wit = Fraction(17, 5)
+    test_profiles = (
+        (Fraction(7, 5), (Fraction(1), Fraction(4, 5), Fraction(9, 10), Fraction(3, 4))),
+        (Fraction(33, 20), (Fraction(1), Fraction(19, 20), Fraction(1), Fraction(17, 20))),
+        (Fraction(1), (Fraction(1), Fraction(1, 2), Fraction(1, 2), Fraction(1, 2))),
+    )
+    for d_val, h_vec in test_profiles:
+        m_val = max(h_vec)
+        require(d_val / m_val <= Fraction(7, 4), "invalid test profile above 7/4")
+        deltas = [m_val - h for h in h_vec]
+        s_val = sum(deltas)
+        require(s_val > 0, "test profile must be unbalanced")
+        d_ideal = d_val + s_val / (1 - a_wit)
+        m_ideal = m_val + (a_wit * s_val) / (1 - a_wit)
+        gain_lhs = (d_ideal / m_ideal) - (d_val / m_val)
+        gain_rhs = (s_val * (1 - a_wit * (d_val / m_val))) / ((1 - a_wit) * m_val + a_wit * s_val)
+        require(gain_lhs == gain_rhs and gain_rhs > 0, "ideal balancing strict-gain identity failed")
+
+        # Finite integer-rounded amplification + constant-coordinate star repair:
+        improved_at_large_n = False
+        for n_amp in (1, 5, 40, 200):
+            m_ints: list[int] = []
+            r_defs: list[Fraction] = []
+            denom = (1 - a_wit) * d_wit
+            for delta_i in deltas:
+                m_star = (n_amp * delta_i) / denom
+                m_i = m_star.numerator // m_star.denominator
+                r_i = (n_amp * delta_i) - m_i * denom
+                require(Fraction(0) <= r_i < denom, "residual deficit outside [0, (1-a)D_W)")
+                m_ints.append(m_i)
+                r_defs.append(r_i)
+            r_max = max(r_defs)
+            c_stars = [r_i if use_buggy_star_sign else (r_max - r_i) for r_i in r_defs]
+            require(all(Fraction(0) <= c_i < denom for c_i in c_stars), "star entropy out of bounded range")
+
+            d_fin = n_amp * d_val + d_wit * sum(m_ints) + sum(c_stars)
+            h_fin = [
+                n_amp * h_vec[i]
+                + m_ints[i] * d_wit
+                + sum(m_ints[j] * a_wit * d_wit for j in range(4) if j != i)
+                + sum(c_stars[j] for j in range(4) if j != i)
+                for i in range(4)
+            ]
+            require(h_fin[0] == h_fin[1] == h_fin[2] == h_fin[3], "finite star balancing failed exact equality")
+            if d_fin / h_fin[0] > d_val / m_val:
+                improved_at_large_n = True
+        require(improved_at_large_n, "amplified finite star-balanced law failed to strictly beat D/M")
+
+
+def verify_theorem_7_5() -> None:
+    check_parity_four_faces_and_cube()
+    check_dual_weight_floors_and_star_balancing()
+    print(
+        "[PASS] Theorem 7.5: 4-face parity witnesses, 15-vertex cube/shadows, dual floors (>0.03063, >=1/7), & exact balancing"
+    )
+
+
+# ==============================================================================
 # 6-Mutant Negative-Control Self-Test Suite (--selftest)
 # ==============================================================================
 
@@ -636,6 +909,14 @@ def run_selftest() -> None:
             "mutant_6_four_slope_tighter_variance_cap",
             lambda: check_four_slope_variance_cap(claimed_cap=Fraction(1, 5)),
         ),
+        (
+            "mutant_7_parity_omit_y_wrong_x_coeff",
+            lambda: check_parity_four_faces_and_cube(omit_y_x_coeff=1),
+        ),
+        (
+            "mutant_8_star_balance_unflipped_sign",
+            lambda: check_dual_weight_floors_and_star_balancing(use_buggy_star_sign=True),
+        ),
     ]
     killed = 0
     for name, fn in mutants:
@@ -645,7 +926,7 @@ def run_selftest() -> None:
             killed += 1
         else:
             raise RuntimeError(f"Selftest FAILURE: injected falsehood {name} was NOT rejected!")
-    require(killed == len(mutants) == 6, "selftest count mismatch")
+    require(killed == len(mutants) == 8, "selftest count mismatch")
     print(f"[PASS] Selftest killed {killed}/{len(mutants)} injected falsehood mutants.")
 
 
@@ -654,6 +935,7 @@ def main() -> None:
     verify_theorem_7_2()
     verify_proposition_7_3()
     verify_proposition_7_4()
+    verify_theorem_7_5()
     if "--selftest" in sys.argv[1:]:
         run_selftest()
 
