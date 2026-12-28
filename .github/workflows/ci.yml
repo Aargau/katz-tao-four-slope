@@ -38,3 +38,4 @@ jobs:
           python -I -B verifiers/verify_combinatorial_reductions.py --selftest
           python -I -B verifiers/verify_polymatroid_obstructions.py --selftest
           python -I -B verifiers/verify_structural_separations.py --selftest
+          python -I -B verifiers/verify_torsion_filtration_and_lifted_bounds.py --selftest
